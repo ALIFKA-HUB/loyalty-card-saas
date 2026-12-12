@@ -93,11 +93,11 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS]
 - **Masukan** dari SPEC bagian 2–3 dan konfigurasi lokal README.
 - **Keluaran** berupa `can_operate(p_outlet_id uuid) → boolean, is_owner(p_merchant_id uuid) → boolean`.
 
-- [ ] Tulis tes ownerAReadsA, cashierCannotReadSibling, guestDenied, crossTenantForeignKey, revokedStaffDenied. Dua merek dan dua outlet saudara harus benar-benar terpisah.
-- [ ] Jalankan `pnpm test:db` untuk membuktikan kegagalan awal. Akses lintas outlet belum dibatasi atau fungsi kebijakan belum ada.
-- [ ] Buat `wallets`, `platform_admins`, `merchants`, `outlets`, `staff`, `invitations`, `payments`, `subscriptions` dan `audit_events`. Pasang FK `closing_outlet_id` setelah kedua tabel ada. Aktifkan RLS default deny dan role grants minimum. Seed Kopi Sela di Kemang dan Cipete serta Teh Rona dengan identitas uji example.test di lingkungan lokal saja.
-- [ ] Ulangi tes sasaran bersama `pnpm db:types`. Pastikan pgTAP lolos pada database kosong setelah migrasi. Tidak ada grant tulis langsung ke tabel bisnis.
-- [ ] Periksa diff dan simpan commit `feat: establish tenant isolation and local fixtures`.
+- [x] Tulis tes ownerAReadsA, cashierCannotReadSibling, guestDenied, crossTenantForeignKey, revokedStaffDenied. Dua merek dan dua outlet saudara harus benar-benar terpisah.
+- [x] Jalankan `pnpm test:db` untuk membuktikan kegagalan awal. Akses lintas outlet belum dibatasi atau fungsi kebijakan belum ada.
+- [x] Buat `wallets`, `platform_admins`, `merchants`, `outlets`, `staff`, `invitations`, `payments`, `subscriptions` dan `audit_events`. Pasang FK `closing_outlet_id` setelah kedua tabel ada. Aktifkan RLS default deny dan role grants minimum. Seed Kopi Sela di Kemang dan Cipete serta Teh Rona dengan identitas uji example.test di lingkungan lokal saja.
+- [x] Ulangi tes sasaran bersama `pnpm db:types`. Pastikan pgTAP lolos pada database kosong setelah migrasi. Tidak ada grant tulis langsung ke tabel bisnis.
+- [x] Periksa diff dan simpan commit `feat: establish tenant isolation and local fixtures`.
 
 
 ### T2.2. Auth terverifikasi dan adaptor HTTP
