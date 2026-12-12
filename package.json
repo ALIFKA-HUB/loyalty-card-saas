@@ -12,9 +12,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
-    "test:db": "supabase test db",
+    "test:db": "node scripts/db-test.mjs",
     "test:e2e": "playwright test",
-    "db:types": "node -e \"const {execSync}=require('node:child_process');const fs=require('node:fs');fs.mkdirSync('src/shared/supabase',{recursive:true});fs.writeFileSync('src/shared/supabase/database.types.ts',execSync('pnpm exec supabase gen types typescript --local',{encoding:'utf8'}),'utf8')\"",
+    "db:types": "node -e \"const {execFileSync,spawnSync}=require('node:child_process');const fs=require('node:fs');const path=require('node:path');const cli=path.join(path.dirname(require.resolve('supabase/package.json')),'dist','supabase.js');const local=spawnSync(process.execPath,[cli,'status','--output','json'],{stdio:'ignore'}).status===0;const target=local?'--local':'--remote';const raw=execFileSync(process.execPath,[cli,'gen','types','typescript',target,'--schema','public'],{encoding:'utf8'});const clean=raw.replace(/^\\uFEFF/,'').replace(/^(?:Target:|Confirmed by|Initialising).*[\\r\\n]+/gm,'');fs.mkdirSync('src/shared/supabase',{recursive:true});fs.writeFileSync('src/shared/supabase/database.types.ts',clean,{encoding:'utf8'})\"",
     "build": "next build",
     "start": "next start -p 3000"
   },
