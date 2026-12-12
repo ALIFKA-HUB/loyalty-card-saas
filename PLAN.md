@@ -78,11 +78,11 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS]
 - **Masukan** dari DESIGN bagian 1–2.
 - **Keluaran** berupa `Action(props: ActionProps): ReactElement, AsyncRegion(props: RegionProps): ReactElement`.
 
-- [ ] Tulis tes pendingBlocksRepeat membatasi klik saat menyimpan. labelledField menghubungkan error dan input. regionStates mencakup loading, empty, error, full.
-- [ ] Jalankan `pnpm test src/shared/ui/action.test.tsx` untuk membuktikan kegagalan awal. Tombol belum mencegah klik kedua atau belum menampilkan status.
-- [ ] Pasang Manrope, Phosphor, token Saffron, tema staf, outline fokus, safe area, reduced motion serta kontrol Radix. Tetapkan bahasa halaman id.
-- [ ] Ulangi tes sasaran bersama `pnpm build`. Pastikan tidak ada impor renderer 3D pada shell, ukuran target sentuh memenuhi DESIGN.
-- [ ] Periksa diff dan simpan commit `feat: add accessible Saffron interface primitives`.
+- [x] Tulis tes pendingBlocksRepeat membatasi klik saat menyimpan. labelledField menghubungkan error dan input. regionStates mencakup loading, empty, error, full.
+- [x] Jalankan `pnpm test src/shared/ui/action.test.tsx` untuk membuktikan kegagalan awal. Tombol belum mencegah klik kedua atau belum menampilkan status.
+- [x] Pasang Manrope, Phosphor, token Saffron, tema staf, outline fokus, safe area, reduced motion serta kontrol Radix. Tetapkan bahasa halaman id.
+- [x] Ulangi tes sasaran bersama `pnpm build`. Pastikan tidak ada impor renderer 3D pada shell, ukuran target sentuh memenuhi DESIGN.
+- [x] Periksa diff dan simpan commit `feat: add accessible Saffron interface primitives`.
 
 ## Fase 2. Identitas dan batas data
 
