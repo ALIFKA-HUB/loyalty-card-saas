@@ -1,0 +1,52 @@
+{
+  "name": "loyalty-card-saas",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@11.29.1",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:db": "supabase test db",
+    "test:e2e": "playwright test",
+    "db:types": "node -e \"const {execSync}=require('node:child_process');const fs=require('node:fs');fs.mkdirSync('src/shared/supabase',{recursive:true});fs.writeFileSync('src/shared/supabase/database.types.ts',execSync('pnpm exec supabase gen types typescript --local',{encoding:'utf8'}),'utf8')\"",
+    "build": "next build",
+    "start": "next start -p 3000"
+  },
+  "dependencies": {
+    "@phosphor-icons/react": "2.1.10",
+    "@radix-ui/react-label": "2.1.20",
+    "@radix-ui/react-slot": "1.5.3",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.0",
+    "motion": "15.0.2",
+    "next": "16.5.1",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/postcss": "4.3.5",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/node": "24.0.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "eslint": "9.39.4",
+    "eslint-config-next": "16.5.1",
+    "jsdom": "26.1.0",
+    "supabase": "3.6.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

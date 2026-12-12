@@ -64,11 +64,11 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS]
 - **Masukan** dari variabel README dan skrip AGENTS.
 - **Keluaran** berupa `readEnv(source: NodeJS.ProcessEnv): ServerEnv`.
 
-- [ ] Tulis tes missingSecret, validLocalEnv dan publicBundle. Tolak konfigurasi tanpa `SCAN_HMAC_SECRET` saat runtime. Hanya variabel berawalan `NEXT_PUBLIC_` dalam README boleh dipakai klien.
-- [ ] Jalankan `pnpm test src/shared/server/env.test.ts` untuk membuktikan kegagalan awal. Setelah bootstrap minimal pnpm dan Vitest, uji gagal karena readEnv belum memvalidasi rahasia.
-- [ ] Buat proyek di root tanpa menimpa dokumentasi. Kunci dependensi, pasang script AGENTS, pisahkan Vitest unit dan integration. Tes integrasi dan Playwright memulai server lokal sendiri di port uji terpisah. Validasi rahasia saat runtime, bukan pada impor modul build.
-- [ ] Ulangi tes sasaran bersama `pnpm build`. Pastikan build sukses, hasil clone bersih dapat diinstal dengan frozen lockfile.
-- [ ] Periksa diff dan simpan commit `chore: bootstrap web application and verification scripts`.
+- [x] Tulis tes missingSecret, validLocalEnv dan publicBundle. Tolak konfigurasi tanpa `SCAN_HMAC_SECRET` saat runtime. Hanya variabel berawalan `NEXT_PUBLIC_` dalam README boleh dipakai klien.
+- [x] Jalankan `pnpm test src/shared/server/env.test.ts` untuk membuktikan kegagalan awal. Setelah bootstrap minimal pnpm dan Vitest, uji gagal karena readEnv belum memvalidasi rahasia.
+- [x] Buat proyek di root tanpa menimpa dokumentasi. Kunci dependensi, pasang script AGENTS, pisahkan Vitest unit dan integration. Tes integrasi dan Playwright memulai server lokal sendiri di port uji terpisah. Validasi rahasia saat runtime, bukan pada impor modul build.
+- [x] Ulangi tes sasaran bersama `pnpm build`. Pastikan build sukses, hasil clone bersih dapat diinstal dengan frozen lockfile.
+- [x] Periksa diff dan simpan commit `chore: bootstrap web application and verification scripts`.
 
 
 ### T1.2. Token dan komponen dasar
