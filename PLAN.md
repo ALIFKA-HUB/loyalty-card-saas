@@ -107,11 +107,11 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS]
 - **Masukan** dari Supabase Auth, cookie SSR, origin terkonfigurasi.
 - **Keluaran** berupa `requireActor(request: Request): Promise<Actor>, requireVerified(actor: Actor): void`.
 
-- [ ] Tulis tes anonymousIsGuest, emailOtpVerified, rejectForeignOrigin, invalidSession401 dan noStore. Role dalam body tidak boleh mengubah aktor.
-- [ ] Jalankan `pnpm test:integration tests/integration/session.test.ts` untuk membuktikan kegagalan awal. Sesi tamu belum dibedakan dari akun tetap.
-- [ ] Sediakan login anonim, Google PKCE dan OTP email. Verifikasi sesi per permintaan, redirect allowlist, header no-store dan error standar. Gunakan kotak surat lokal untuk OTP.
-- [ ] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan akses kedaluwarsa menghasilkan 401. Uji Google di staging dengan callback terdaftar sebelum pilot.
-- [ ] Periksa diff dan simpan commit `feat: verify identities and secure request boundaries`.
+- [x] Tulis tes anonymousIsGuest, emailOtpVerified, rejectForeignOrigin, invalidSession401 dan noStore. Role dalam body tidak boleh mengubah aktor.
+- [x] Jalankan `pnpm test:integration tests/integration/session.test.ts` untuk membuktikan kegagalan awal. Sesi tamu belum dibedakan dari akun tetap.
+- [x] Sediakan login anonim, Google PKCE dan OTP email. Verifikasi sesi per permintaan, redirect allowlist, header no-store dan error standar. Gunakan kotak surat lokal untuk OTP.
+- [x] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan akses kedaluwarsa menghasilkan 401. Uji Google di staging dengan callback terdaftar sebelum pilot.
+- [x] Periksa diff dan simpan commit `feat: verify identities and secure request boundaries`.
 
 ## Fase 3. Aktivasi merek
 

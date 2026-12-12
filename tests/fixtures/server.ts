@@ -1,4 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
 
 export interface TestServer {
   url: string;
@@ -23,10 +26,10 @@ async function waitForServer(url: string, timeoutMs: number): Promise<void> {
 
 export async function startTestServer(port = Number(process.env.TEST_SERVER_PORT ?? 3101)): Promise<TestServer> {
   const url = `http://127.0.0.1:${port}`;
-  const isWindows = process.platform === "win32";
+  const nextBin = require.resolve("next/dist/bin/next");
   const child: ChildProcess = spawn(
-    isWindows ? "pnpm.cmd" : "pnpm",
-    ["exec", "next", "dev", "-p", String(port)],
+    process.execPath,
+    [nextBin, "dev", "-p", String(port)],
     {
       cwd: process.cwd(),
       env: {
