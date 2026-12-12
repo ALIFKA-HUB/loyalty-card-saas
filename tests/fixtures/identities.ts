@@ -1,3 +1,9 @@
+import fs from "node:fs";
+import path from "node:path";
+import { createServerClient, serialize, type CookieOptions } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/shared/supabase/database.types";
+
 export const SEED_EMAILS = {
   admin: "admin@loyalty.example.test",
   ownerSela: "owner.sela@example.test",
@@ -144,3 +150,170 @@ export const SEED_STAFF: readonly SyntheticStaffSeed[] = [
     active: true,
   },
 ] as const;
+
+interface FixtureSupabaseConfig {
+  readonly url: string;
+  readonly publishableKey: string;
+  readonly serviceRoleKey: string;
+}
+
+export interface TestCookieSession {
+  readonly userId: string;
+  readonly cookieHeader: string;
+  readonly accessToken: string;
+  readonly cleanup: () => Promise<void>;
+}
+
+export interface VerifiedOtpCookieSession extends TestCookieSession {
+  readonly email: string;
+}
+
+export function loadTestEnv(envFile = ".env.local"): void {
+  const resolved = path.resolve(process.cwd(), envFile);
+  if (fs.existsSync(resolved)) {
+    process.loadEnvFile(resolved);
+  }
+}
+
+function readFixtureSupabaseConfig(): FixtureSupabaseConfig {
+  loadTestEnv();
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!url || !publishableKey || !serviceRoleKey) {
+    throw new Error(
+      "Fixture auth membutuhkan NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, dan SUPABASE_SERVICE_ROLE_KEY.",
+    );
+  }
+
+  return { url, publishableKey, serviceRoleKey };
+}
+
+function createInMemoryCookieJar() {
+  const store = new Map<string, string>();
+
+  return {
+    cookies: {
+      getAll(): { name: string; value: string }[] {
+        return Array.from(store.entries(), ([name, value]) => ({ name, value }));
+      },
+      setAll(
+        cookiesToSet: { name: string; value: string; options: CookieOptions }[],
+      ): void {
+        for (const { name, value, options } of cookiesToSet) {
+          if (value === "" || options.maxAge === 0) {
+            store.delete(name);
+          } else {
+            store.set(name, value);
+          }
+        }
+      },
+    },
+    toHeader(): string {
+      return Array.from(store.entries(), ([name, value]) =>
+        serialize(name, value, {}),
+      ).join("; ");
+    },
+  };
+}
+
+async function deleteTestUserBestEffort(
+  config: FixtureSupabaseConfig,
+  userId: string,
+): Promise<void> {
+  try {
+    const admin = createClient<Database>(config.url, config.serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    await admin.auth.admin.deleteUser(userId);
+  } catch {
+    // Cleanup bersifat best-effort agar tidak menutupi hasil tes.
+  }
+}
+
+export async function createGuestCookieSession(): Promise<TestCookieSession> {
+  const config = readFixtureSupabaseConfig();
+  const jar = createInMemoryCookieJar();
+  const supabase = createServerClient<Database>(
+    config.url,
+    config.publishableKey,
+    { cookies: jar.cookies },
+  );
+
+  const { data, error } = await supabase.auth.signInAnonymously();
+  if (error || !data.user || !data.session) {
+    throw new Error(
+      `Gagal membuat sesi tamu anonim staging: ${error?.message ?? "user kosong"}`,
+    );
+  }
+
+  const userId = data.user.id;
+  return {
+    userId,
+    cookieHeader: jar.toHeader(),
+    accessToken: data.session.access_token,
+    cleanup: () => deleteTestUserBestEffort(config, userId),
+  };
+}
+
+export async function createVerifiedOtpCookieSession(
+  emailPrefix = "session-test",
+): Promise<VerifiedOtpCookieSession> {
+  const config = readFixtureSupabaseConfig();
+  const admin = createClient<Database>(config.url, config.serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  const safePrefix = emailPrefix
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const email = `${safePrefix || "test"}-${crypto.randomUUID()}@example.test`;
+
+  const { data: linkData, error: linkError } =
+    await admin.auth.admin.generateLink({
+      type: "magiclink",
+      email,
+    });
+
+  const emailOtp = linkData.properties?.email_otp;
+  const generatedUserId = linkData.user?.id;
+  if (linkError || !emailOtp || !generatedUserId) {
+    throw new Error(
+      `Gagal menghasilkan tautan OTP staging: ${linkError?.message ?? "email_otp tidak tersedia"}`,
+    );
+  }
+
+  const jar = createInMemoryCookieJar();
+  const supabase = createServerClient<Database>(
+    config.url,
+    config.publishableKey,
+    { cookies: jar.cookies },
+  );
+
+  const { data: verifyData, error: verifyError } =
+    await supabase.auth.verifyOtp({
+      email,
+      token: emailOtp,
+      type: "email",
+    });
+
+  if (verifyError || !verifyData.user || !verifyData.session) {
+    await deleteTestUserBestEffort(config, generatedUserId);
+    throw new Error(
+      `Gagal memverifikasi OTP staging: ${verifyError?.message ?? "sesi kosong"}`,
+    );
+  }
+
+  const userId = verifyData.user.id;
+  return {
+    userId,
+    email,
+    cookieHeader: jar.toHeader(),
+    accessToken: verifyData.session.access_token,
+    cleanup: () => deleteTestUserBestEffort(config, userId),
+  };
+}
+
