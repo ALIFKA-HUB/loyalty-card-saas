@@ -322,6 +322,7 @@ export interface PublishedProgramResult {
 }
 
 export interface PublicProgramProfile {
+  merchant_id: string;
   merchant_name: string;
   slug: string;
   state: "active" | "closing" | "archived";
@@ -330,6 +331,8 @@ export interface PublicProgramProfile {
   step_idr: number | null;
   terms: string;
   rewards: Omit<RewardSummary, "program_id">[];
+  redeem_until?: string | null;
+  closing_outlet_name?: string | null;
 }
 
 interface RawProgramDetail extends Omit<ProgramDetail, "brand" | "join_url"> {
@@ -681,6 +684,8 @@ export async function getPublicProgramBySlug(
 
   return {
     ...raw,
+    redeem_until: raw.redeem_until ?? null,
+    closing_outlet_name: raw.closing_outlet_name ?? null,
     brand: {
       logo_path: raw.brand.logo_path ?? null,
       logo_url: logoUrl,

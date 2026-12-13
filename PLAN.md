@@ -152,12 +152,12 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS.
 - **Tes:** `tests/e2e/wallet.spec.ts`.
 - **Masukan:** Program publik dan sesi `T2–3`, endpoint `/wallet` dan `/wallet/cards`.
 - **Keluaran:** `joinCard(actor: Actor, slug: string): Promise<Card>`, `listCards(actor: Actor): Promise<Card[]>`.
-- [ ] Buat branch `feat/t4-1-guest-cards-wallet-search` dari `main`.
-- [ ] Tulis tes `joinTwiceOneCard`, `findEighthBrand`, `guestWarning` dan `noOtherWallet`. Sentuh tepi Teh Rona membuka rute QR yang tepat.
-- [ ] Jalankan `pnpm test:e2e tests/e2e/wallet.spec.ts` untuk membuktikan kegagalan awal. Pendaftaran ganda membuat dua kartu atau pencarian membuka merek lain. Simpan atomic commit `test(wallet): add e2e tests for guest card issuance and wallet search` dengan komentar detail.
-- [ ] Buat tabel `memberships`, `C1–C2`, tampilan akun dan kerangka `C3`. Terapkan unique key, pencarian, urutan aktivitas dan navigasi keyboard. Jangan menghasilkan QR tiruan sebelum `T5`.
-- [ ] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan pelanggan memperoleh satu kartu per merek dan tamu berbeda tidak dapat membaca kartu tersebut.
-- [ ] Periksa diff, simpan atomic commit `feat(db): create memberships schema with unique brand constraint`, `feat(wallet): implement card joining, search filtering, and C1-C3 screens`, serta `docs(plan): mark T4.1 guest cards and search complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
+- [x] Buat branch `feat/t4-1-guest-cards-wallet-search` dari `main`.
+- [x] Tulis tes `joinTwiceOneCard`, `findEighthBrand`, `guestWarning` dan `noOtherWallet`. Sentuh tepi Teh Rona membuka rute QR yang tepat.
+- [x] Jalankan `pnpm test:e2e tests/e2e/wallet.spec.ts` untuk membuktikan kegagalan awal. Pendaftaran ganda membuat dua kartu atau pencarian membuka merek lain. Simpan atomic commit `test(wallet): add e2e tests for guest card issuance and wallet search` dengan komentar detail.
+- [x] Buat tabel `memberships`, `C1–C2`, tampilan akun dan kerangka `C3`. Terapkan unique key, pencarian, urutan aktivitas dan navigasi keyboard. Jangan menghasilkan QR tiruan sebelum `T5`.
+- [x] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan pelanggan memperoleh satu kartu per merek dan tamu berbeda tidak dapat membaca kartu tersebut.
+- [x] Periksa diff, simpan atomic commit `feat(db): create memberships schema with unique brand constraint`, `feat(wallet): implement card joining, search filtering, and C1-C3 screens`, serta `docs(plan): mark T4.1 guest cards and search complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
 
 ### T4.2. Penggabungan yang disetujui
 - **Berkas:** `supabase/migrations/20261213000500_merge.sql`, `src/features/identity/merge.ts`, `src/app/(customer)/account/merge/page.tsx`, `src/app/auth/callback/route.ts`.
