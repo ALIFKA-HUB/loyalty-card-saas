@@ -1,5 +1,12 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from "@playwright/test";
 import { createServerClient, serialize, type CookieOptions } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/shared/supabase/database.types";
@@ -340,6 +347,412 @@ export async function createVerifiedOtpCookieSession(
     cookieHeader: jar.toHeader(),
     accessToken: finalSession.access_token,
     cleanup: () => deleteTestUserBestEffort(config, userId),
+  };
+}
+
+export function parseCookieHeaderForPlaywright(
+  cookieHeader: string,
+  url: string,
+): { name: string; value: string; url: string }[] {
+  return cookieHeader
+    .split(/;\s*/)
+    .map((segment) => {
+      const eqIdx = segment.indexOf("=");
+      if (eqIdx <= 0) return null;
+      return {
+        name: segment.slice(0, eqIdx).trim(),
+        value: segment.slice(eqIdx + 1).trim(),
+        url,
+      };
+    })
+    .filter(
+      (entry): entry is { name: string; value: string; url: string } =>
+        entry !== null,
+    );
+}
+
+export async function createVerifiedPasswordCookieSession(
+  emailPrefix = "pw-test",
+  cookieName?: string,
+): Promise<VerifiedOtpCookieSession> {
+  const config = readFixtureSupabaseConfig();
+  const admin = createClient<Database>(config.url, config.serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  const safePrefix = emailPrefix
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const email = `${safePrefix || "test"}-${crypto.randomUUID()}@example.test`;
+  const password = `Test-${crypto.randomUUID()}-!1a`;
+
+  const created = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+  });
+  if (created.error || !created.data.user) {
+    throw new Error(
+      `Gagal membuat pengguna uji staging: ${created.error?.message ?? "user kosong"}`,
+    );
+  }
+
+  const userId = created.data.user.id;
+  const jar = createInMemoryCookieJar();
+  const supabase = createServerClient<Database>(
+    config.url,
+    config.publishableKey,
+    {
+      cookies: jar.cookies,
+      ...(cookieName
+        ? {
+            cookieOptions: {
+              name: cookieName,
+              sameSite: "lax" as const,
+              path: "/",
+            },
+          }
+        : {}),
+    },
+  );
+
+  const signedIn = await supabase.auth.signInWithPassword({ email, password });
+  if (signedIn.error || !signedIn.data.session) {
+    await deleteTestUserBestEffort(config, userId);
+    throw new Error(
+      `Gagal masuk pengguna uji staging: ${signedIn.error?.message ?? "sesi kosong"}`,
+    );
+  }
+
+  return {
+    userId,
+    email,
+    cookieHeader: jar.toHeader(),
+    accessToken: signedIn.data.session.access_token,
+    cleanup: () => deleteTestUserBestEffort(config, userId),
+  };
+}
+
+export interface TwoScreenFixtureOptions {
+  readonly browser?: Browser;
+  readonly baseUrl?: string;
+  readonly mode?: "stamp_item" | "stamp_receipt" | "points";
+  readonly stepIdr?: number | null;
+  readonly rewardCost?: number;
+  readonly rewardName?: string;
+  readonly customerMode?: "guest" | "verified";
+  readonly outletState?: "active" | "stopped";
+  readonly blockCustomerRealtime?: boolean;
+  readonly reducedMotion?: "reduce" | "no-preference";
+}
+
+export interface TwoScreenFixture {
+  readonly merchantId: string;
+  readonly merchantName: string;
+  readonly merchantSlug: string;
+  readonly outletId: string;
+  readonly siblingOutletId: string;
+  readonly programId: string;
+  readonly rewardId: string;
+  readonly rewardName: string;
+  readonly rewardCost: number;
+  readonly cashierUserId: string;
+  readonly cashierEmail: string;
+  readonly customerUserId: string | null;
+  readonly customerContext: BrowserContext;
+  readonly customerPage: Page;
+  readonly cashierContext: BrowserContext;
+  readonly cashierPage: Page;
+  readonly trackUserId: (userId: string) => void;
+  readonly cleanup: () => Promise<void>;
+}
+
+export async function twoScreenFixture(
+  options: TwoScreenFixtureOptions = {},
+): Promise<TwoScreenFixture> {
+  const config = readFixtureSupabaseConfig();
+  const service = createClient<Database>(config.url, config.serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const untyped = createClient(config.url, config.serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  const runId = crypto.randomUUID().slice(0, 8);
+  const baseUrl =
+    options.baseUrl ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://127.0.0.1:3100";
+  const ownedBrowser = options.browser ? null : await chromium.launch();
+  const browser = options.browser ?? ownedBrowser!;
+
+  const merchantName = `Kopi Dual ${runId}`;
+  const merchantSlug = `kopi-dual-${runId}`;
+  const mode = options.mode ?? "stamp_item";
+  const stepIdr = options.stepIdr ?? (mode === "points" ? 10_000 : null);
+  const rewardCost = options.rewardCost ?? 2;
+  const rewardName = options.rewardName ?? "Es Kopi Gratis";
+
+  const trackedUserIds = new Set<string>();
+  const cashierSession = await createVerifiedPasswordCookieSession(
+    `e2e-cashier-${runId}`,
+  );
+  trackedUserIds.add(cashierSession.userId);
+
+  let verifiedCustomerSession: VerifiedOtpCookieSession | null = null;
+  if (options.customerMode === "verified") {
+    verifiedCustomerSession = await createVerifiedPasswordCookieSession(
+      `e2e-customer-${runId}`,
+    );
+    trackedUserIds.add(verifiedCustomerSession.userId);
+  }
+
+  const { data: merchant, error: mErr } = await service
+    .from("merchants")
+    .insert({
+      name: merchantName,
+      slug: merchantSlug,
+      state: "active",
+    })
+    .select("id")
+    .single();
+  if (mErr || !merchant) {
+    throw new Error(`Gagal membuat merchant fixture: ${mErr?.message}`);
+  }
+
+  const { data: outlets, error: oErr } = await service
+    .from("outlets")
+    .insert([
+      {
+        merchant_id: merchant.id,
+        name: `Utama ${runId}`,
+        timezone: "Asia/Jakarta",
+        state: options.outletState ?? "active",
+      },
+      {
+        merchant_id: merchant.id,
+        name: `Cabang Dua ${runId}`,
+        timezone: "Asia/Jakarta",
+        state: "active",
+      },
+    ])
+    .select("id, name");
+  if (oErr || !outlets || outlets.length < 2) {
+    throw new Error(`Gagal membuat outlet fixture: ${oErr?.message}`);
+  }
+  const outletId =
+    outlets.find((o) => o.name === `Utama ${runId}`)?.id ?? outlets[0]!.id;
+  const siblingOutletId =
+    outlets.find((o) => o.name === `Cabang Dua ${runId}`)?.id ?? outlets[1]!.id;
+
+  const { error: staffErr } = await service.from("staff").insert({
+    user_id: cashierSession.userId,
+    merchant_id: merchant.id,
+    outlet_id: outletId,
+    role: "cashier",
+    active: true,
+  });
+  if (staffErr) {
+    throw new Error(`Gagal membuat kasir fixture: ${staffErr.message}`);
+  }
+
+  const { data: program, error: pErr } = await service
+    .from("programs")
+    .insert({
+      merchant_id: merchant.id,
+      mode,
+      step_idr: stepIdr,
+      terms: "1 stempel per transaksi memenuhi syarat.",
+      published_at: new Date(Date.now() - 86_400_000).toISOString(),
+    })
+    .select("id")
+    .single();
+  if (pErr || !program) {
+    throw new Error(`Gagal membuat program fixture: ${pErr?.message}`);
+  }
+
+  const { data: reward, error: rErr } = await service
+    .from("rewards")
+    .insert({
+      program_id: program.id,
+      name: rewardName,
+      kind: "product",
+      cost: rewardCost,
+      discount_idr: null,
+      active: true,
+    })
+    .select("id")
+    .single();
+  if (rErr || !reward) {
+    throw new Error(`Gagal membuat hadiah fixture: ${rErr?.message}`);
+  }
+
+  const customerContext = await browser.newContext({
+    reducedMotion: options.reducedMotion ?? "no-preference",
+  });
+  if (verifiedCustomerSession) {
+    await customerContext.addCookies(
+      parseCookieHeaderForPlaywright(verifiedCustomerSession.cookieHeader, baseUrl),
+    );
+  }
+  const customerPage = await customerContext.newPage();
+
+  if (options.blockCustomerRealtime) {
+    // ponytail: blokir koneksi WebSocket Realtime di klien agar polling status berjalan
+    await customerPage.addInitScript(() => {
+      const NativeWebSocket = window.WebSocket;
+      class BlockedRealtimeWebSocket extends EventTarget {
+        static readonly CONNECTING = 0;
+        static readonly OPEN = 1;
+        static readonly CLOSING = 2;
+        static readonly CLOSED = 3;
+        readonly CONNECTING = 0;
+        readonly OPEN = 1;
+        readonly CLOSING = 2;
+        readonly CLOSED = 3;
+        readyState = 3;
+        bufferedAmount = 0;
+        extensions = "";
+        protocol = "";
+        binaryType: BinaryType = "blob";
+        url: string;
+        onopen: ((ev: Event) => unknown) | null = null;
+        onerror: ((ev: Event) => unknown) | null = null;
+        onclose: ((ev: CloseEvent) => unknown) | null = null;
+        onmessage: ((ev: MessageEvent) => unknown) | null = null;
+
+        constructor(url: string | URL) {
+          super();
+          this.url = String(url);
+          window.setTimeout(() => {
+            const errEv = new Event("error");
+            this.onerror?.(errEv);
+            this.dispatchEvent(errEv);
+            const closeEv = new CloseEvent("close", { code: 1006, wasClean: false });
+            this.onclose?.(closeEv);
+            this.dispatchEvent(closeEv);
+          }, 0);
+        }
+        close() {}
+        send() {}
+      }
+
+      window.WebSocket = function (
+        url: string | URL,
+        protocols?: string | string[],
+      ) {
+        if (String(url).includes("/realtime")) {
+          return new BlockedRealtimeWebSocket(url) as unknown as WebSocket;
+        }
+        return protocols !== undefined
+          ? new NativeWebSocket(url, protocols)
+          : new NativeWebSocket(url);
+      } as unknown as typeof WebSocket;
+      Object.assign(window.WebSocket, {
+        CONNECTING: 0,
+        OPEN: 1,
+        CLOSING: 2,
+        CLOSED: 3,
+      });
+    });
+  }
+
+  const cashierContext = await browser.newContext();
+  await cashierContext.addCookies(
+    parseCookieHeaderForPlaywright(cashierSession.cookieHeader, baseUrl),
+  );
+  const cashierPage = await cashierContext.newPage();
+  await cashierPage.addInitScript(() => {
+    const mediaDevicesMock = {
+      getUserMedia: async () => {
+        throw new DOMException("Permission denied", "NotAllowedError");
+      },
+      enumerateDevices: async () => [],
+    };
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: mediaDevicesMock,
+    });
+  });
+
+  return {
+    merchantId: merchant.id,
+    merchantName,
+    merchantSlug,
+    outletId,
+    siblingOutletId,
+    programId: program.id,
+    rewardId: reward.id,
+    rewardName,
+    rewardCost,
+    cashierUserId: cashierSession.userId,
+    cashierEmail: cashierSession.email,
+    customerUserId: verifiedCustomerSession?.userId ?? null,
+    customerContext,
+    customerPage,
+    cashierContext,
+    cashierPage,
+    trackUserId(userId: string) {
+      trackedUserIds.add(userId);
+    },
+    async cleanup() {
+      await customerContext.close().catch(() => {});
+      await cashierContext.close().catch(() => {});
+      if (ownedBrowser) {
+        await ownedBrowser.close().catch(() => {});
+      }
+
+      try {
+        const { data: memberships } = await untyped
+          .from("memberships")
+          .select("id, wallet_id")
+          .eq("merchant_id", merchant.id);
+        const membershipIds = (memberships ?? [])
+          .map((m: { id?: string }) => m.id)
+          .filter((id): id is string => typeof id === "string");
+        const walletIds = Array.from(
+          new Set(
+            (memberships ?? [])
+              .map((m: { wallet_id?: string }) => m.wallet_id)
+              .filter((id): id is string => typeof id === "string"),
+          ),
+        );
+
+        if (membershipIds.length > 0) {
+          await untyped
+            .from("ledger_entries")
+            .delete()
+            .in("membership_id", membershipIds);
+          await untyped
+            .from("transactions")
+            .delete()
+            .in("membership_id", membershipIds);
+          await untyped
+            .from("scan_sessions")
+            .delete()
+            .in("membership_id", membershipIds);
+          await untyped.from("memberships").delete().in("id", membershipIds);
+        }
+        if (walletIds.length > 0) {
+          await untyped
+            .from("merge_intents")
+            .delete()
+            .or(
+              `guest_wallet_id.in.(${walletIds.join(",")}),target_wallet_id.in.(${walletIds.join(",")})`,
+            );
+          await untyped.from("wallets").delete().in("id", walletIds);
+        }
+        await service.from("staff").delete().eq("merchant_id", merchant.id);
+        await service.from("outlets").delete().eq("merchant_id", merchant.id);
+        await service.from("rewards").delete().eq("program_id", program.id);
+        await service.from("programs").delete().eq("id", program.id);
+        await service.from("merchants").delete().eq("id", merchant.id);
+        for (const uid of trackedUserIds) {
+          await deleteTestUserBestEffort(config, uid);
+        }
+      } catch {
+        // Cleanup best-effort agar error tes utama tidak tertutup.
+      }
+    },
   };
 }
 
