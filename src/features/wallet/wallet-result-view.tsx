@@ -32,7 +32,15 @@ export function WalletResultView({
 }: WalletResultViewProps): ReactElement {
   const router = useRouter();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const [scanStatus, setScanStatus] = useState<ScanStatus>(initialScanStatus);
+  const [recheckedStatus, setRecheckedStatus] = useState<ScanStatus | null>(
+    null,
+  );
+  const scanStatus =
+    recheckedStatus &&
+    recheckedStatus.id === initialScanStatus.id &&
+    initialScanStatus.state !== "committed"
+      ? recheckedStatus
+      : initialScanStatus;
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
 
@@ -56,7 +64,7 @@ export function WalletResultView({
       setCheckError(res.message);
       return;
     }
-    setScanStatus(res.data);
+    setRecheckedStatus(res.data);
     if (res.data.state === "committed") {
       router.refresh();
     }
@@ -137,6 +145,10 @@ export function WalletResultView({
     nextReward && result.balance_after >= nextReward.cost,
   );
 
+  const isCombined = result.spent > 0 && result.earned > 0;
+  const isRedeemOnly = result.spent > 0 && result.earned === 0;
+  const rewardLabel = result.reward_name ?? "hadiah";
+
   return (
     <div className="min-h-dvh bg-[var(--canvas)] text-[var(--text)]">
       <main className="safe-area-bottom mx-auto flex w-full max-w-[480px] flex-col gap-6 px-4 pt-8 pb-12 sm:px-6">
@@ -148,29 +160,57 @@ export function WalletResultView({
             {card.merchant_name}
           </p>
 
-          <h1
-            ref={headingRef}
-            tabIndex={-1}
-            className="type-balance text-[var(--primary)]"
-          >
-            {result.earned > 0
-              ? `+${result.earned} ${unitLabel}`
-              : `0 ${unitLabel}`}
-          </h1>
+          {isCombined ? (
+            <>
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className="type-screen-title text-[var(--text)]"
+              >
+                Penukaran & pembelian selesai
+              </h1>
+              <div className="flex flex-col gap-1 tabular-nums">
+                <p className="text-[24px] leading-[32px] font-extrabold text-[var(--danger)]">
+                  −{result.spent} untuk {rewardLabel}
+                </p>
+                <p className="text-[24px] leading-[32px] font-extrabold text-[var(--primary)]">
+                  +{result.earned} dari pembelian
+                </p>
+              </div>
+            </>
+          ) : isRedeemOnly ? (
+            <>
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className="type-balance text-[var(--text)]"
+              >
+                −{result.spent} {unitLabel}
+              </h1>
+              <p className="tabular-nums text-[16px] leading-[24px] font-bold text-[var(--primary)]">
+                −{result.spent} untuk {rewardLabel}
+              </p>
+            </>
+          ) : (
+            <>
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className="type-balance text-[var(--primary)]"
+              >
+                {result.earned > 0
+                  ? `+${result.earned} ${unitLabel}`
+                  : `0 ${unitLabel}`}
+              </h1>
 
-          {result.spent > 0 ? (
-            <p className="tabular-nums text-[16px] leading-[24px] font-bold text-[var(--text)]">
-              −{result.spent} untuk {result.reward_name ?? "hadiah"}
-              {result.earned > 0 ? ` · +${result.earned} dari pembelian` : ""}
-            </p>
-          ) : null}
-
-          {result.earned === 0 && result.spent === 0 ? (
-            <p className="type-caption text-[var(--secondary)]">
-              Belanja ini belum mencapai syarat minimum perolehan{" "}
-              {unitLabel}.
-            </p>
-          ) : null}
+              {result.earned === 0 ? (
+                <p className="type-caption text-[var(--secondary)]">
+                  Belanja ini belum mencapai syarat minimum perolehan{" "}
+                  {unitLabel}.
+                </p>
+              ) : null}
+            </>
+          )}
         </div>
 
         <CardPreview

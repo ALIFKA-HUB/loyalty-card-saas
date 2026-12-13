@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CashierClaimedScanDetail } from "@/shared/client/checkout-types";
 import { CashierCheckoutView } from "./cashier-checkout-view";
+import { CashierDoneView } from "./cashier-done-view";
 
 const mockPush = vi.fn();
 const mockRefresh = vi.fn();
@@ -215,5 +216,171 @@ describe("T5.2 K2 CashierCheckoutView", () => {
         "Struk ini sudah tercatat. Periksa riwayat sebelum melanjutkan.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("redeemOnly12Minus10Is2 & combined12Minus10Plus2Is4: menyembunyikan pembelian tambahan sampai dicentang dan mengirim purchase: null atau gabungan", async () => {
+    const user = userEvent.setup();
+    const claimedRedeem: CashierClaimedScanDetail = {
+      ...CLAIMED_STAMP_ITEM,
+      purpose: "redeem",
+      balance: 12,
+      reward: {
+        id: "r-10",
+        name: "Es Kopi Susu",
+        kind: "product",
+        cost: 10,
+        discount_idr: null,
+      },
+    };
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: {
+              transaction_id: "tx-redeem-only",
+              kind: "claim",
+              state: "committed",
+              earned: 0,
+              spent: 10,
+              balance_before: 12,
+              balance_after: 2,
+              occurred_at: "2026-12-13T08:10:00Z",
+              outlet_name: "Kemang",
+              reward_name: "Es Kopi Susu",
+            },
+            request_id: "req-ro",
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: {
+              transaction_id: "tx-combined",
+              kind: "sale",
+              state: "committed",
+              earned: 2,
+              spent: 10,
+              balance_before: 12,
+              balance_after: 4,
+              occurred_at: "2026-12-13T08:12:00Z",
+              outlet_name: "Kemang",
+              reward_name: "Es Kopi Susu",
+            },
+            request_id: "req-comb",
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    globalThis.fetch = fetchMock;
+
+    const { unmount } = render(<CashierCheckoutView claimed={claimedRedeem} />);
+
+    expect(
+      screen.getByRole("heading", { name: "Tukar Es Kopi Susu" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("12 − 10 = 2 stamp")).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Jumlah item dibayar"),
+    ).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Nomor struk"), "KMG-010");
+    await user.click(
+      screen.getByRole("button", { name: "Konfirmasi transaksi" }),
+    );
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+    expect(
+      JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body)),
+    ).toEqual({
+      scan_id: claimedRedeem.id,
+      receipt: "KMG-010",
+      purchase: null,
+    });
+
+    unmount();
+
+    render(<CashierCheckoutView claimed={claimedRedeem} />);
+    await user.type(screen.getByLabelText("Nomor struk"), "KMG-0291");
+    await user.click(
+      screen.getByRole("checkbox", { name: "Ada pembelian lain" }),
+    );
+    const itemsField = screen.getByLabelText("Jumlah item berbayar");
+    await user.clear(itemsField);
+    await user.type(itemsField, "2");
+
+    expect(screen.getByText("12 − 10 + 2 = 4 stamp")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Konfirmasi transaksi" }),
+    );
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+    expect(
+      JSON.parse(String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body)),
+    ).toEqual({
+      scan_id: claimedRedeem.id,
+      receipt: "KMG-0291",
+      purchase: { eligible_items: 2 },
+    });
+  });
+
+  it("K3 CashierDoneView: menampilkan dua baris terpisah dan instruksi Serahkan hadiah setelah commit", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            transaction_id: "tx-comb",
+            kind: "sale",
+            state: "committed",
+            earned: 2,
+            spent: 10,
+            balance_before: 12,
+            balance_after: 4,
+            occurred_at: "2026-12-13T08:12:00Z",
+            outlet_name: "Kemang",
+            reward_name: "Es Kopi Susu",
+            receipt: "KMG-0291",
+            business_date: "2026-12-13",
+            reversed: false,
+            snapshot: {},
+          },
+          request_id: "req-detail",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(
+      <CashierDoneView
+        result={{
+          transaction_id: "tx-comb",
+          kind: "sale",
+          state: "committed",
+          earned: 2,
+          spent: 10,
+          balance_before: 12,
+          balance_after: 4,
+          occurred_at: "2026-12-13T08:12:00Z",
+          outlet_name: "Kemang",
+          reward_name: "Es Kopi Susu",
+        }}
+        mode="stamp_item"
+        outletId="outlet-1"
+      />,
+    );
+
+    expect(screen.getByText("−10 stamp")).toBeInTheDocument();
+    expect(screen.getByText("+2 stamp")).toBeInTheDocument();
+    expect(screen.getByText("4 stamp")).toBeInTheDocument();
+    expect(screen.getByText("Serahkan Es Kopi Susu")).toBeInTheDocument();
+    expect(await screen.findByText("KMG-0291")).toBeInTheDocument();
   });
 });

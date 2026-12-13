@@ -4,6 +4,7 @@ import {
   ArrowClockwiseIcon,
   CheckCircleIcon,
   ClockCountdownIcon,
+  GiftIcon,
   ReceiptIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
@@ -104,7 +105,13 @@ export function CashierCheckoutView({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const idempotencyKeyRef = useRef<string>("");
 
+  const isRedeem = claimed.purpose === "redeem" && claimed.reward !== null;
+  const rewardCost = isRedeem && claimed.reward ? claimed.reward.cost : 0;
+
   const [receiptInput, setReceiptInput] = useState("");
+  const [hasAdditionalPurchase, setHasAdditionalPurchase] = useState(
+    !isRedeem,
+  );
   const [eligibleReceipt, setEligibleReceipt] = useState(true);
   const [itemsInput, setItemsInput] = useState("1");
   const [idrInput, setIdrInput] = useState("");
@@ -112,10 +119,11 @@ export function CashierCheckoutView({
   const [receiptError, setReceiptError] = useState<string | undefined>();
   const [purchaseError, setPurchaseError] = useState<string | undefined>();
   const [bannerError, setBannerError] = useState<string | null>(null);
+  const [terminalBlockMessage, setTerminalBlockMessage] = useState<
+    string | null
+  >(null);
 
-  const [remainingSeconds, setRemainingSeconds] = useState<number>(() =>
-    computeRemainingSeconds(claimed.claim_until),
-  );
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [expiredLocally, setExpiredLocally] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -157,8 +165,10 @@ export function CashierCheckoutView({
   const parsedIdr =
     claimed.mode === "points" ? parsePositiveInt(idrInput) : null;
 
-  const previewEarned =
-    claimed.mode === "stamp_receipt"
+  const includePurchase = !isRedeem || hasAdditionalPurchase;
+  const previewEarned = !includePurchase
+    ? 0
+    : claimed.mode === "stamp_receipt"
       ? eligibleReceipt
         ? 1
         : 0
@@ -166,7 +176,7 @@ export function CashierCheckoutView({
         ? simulateProgramEarn("stamp_item", null, parsedItems ?? 0)
         : simulateProgramEarn("points", claimed.step_idr, parsedIdr ?? 0);
 
-  const previewBalanceAfter = claimed.balance + previewEarned;
+  const previewBalanceAfter = claimed.balance - rewardCost + previewEarned;
 
   function resetIntentKey(): void {
     idempotencyKeyRef.current = "";
@@ -175,30 +185,36 @@ export function CashierCheckoutView({
     setUnknownCanResend(false);
   }
 
-  function buildPurchasePayload(): TransactionPurchaseInput | null {
+  function buildPurchasePayload():
+    | { valid: true; purchase: TransactionPurchaseInput }
+    | { valid: false } {
+    if (isRedeem && !hasAdditionalPurchase) {
+      return { valid: true, purchase: null };
+    }
+
     if (claimed.mode === "stamp_receipt") {
       if (!eligibleReceipt) {
         setPurchaseError("Konfirmasi pembelian berbayar terlebih dahulu.");
-        return null;
+        return { valid: false };
       }
-      return { eligible_receipt: true };
+      return { valid: true, purchase: { eligible_receipt: true } };
     }
 
     if (claimed.mode === "stamp_item") {
       const count = parsePositiveInt(itemsInput);
       if (!count || count < 1 || count > 1000) {
         setPurchaseError("Jumlah item harus antara 1 sampai 1.000.");
-        return null;
+        return { valid: false };
       }
-      return { eligible_items: count };
+      return { valid: true, purchase: { eligible_items: count } };
     }
 
     const idr = parsePositiveInt(idrInput);
     if (!idr || idr < 1 || idr > 100_000_000) {
       setPurchaseError("Nominal belanja harus antara Rp1 sampai Rp100.000.000.");
-      return null;
+      return { valid: false };
     }
-    return { eligible_idr: idr };
+    return { valid: true, purchase: { eligible_idr: idr } };
   }
 
   const handleCheckStatus = useCallback(async () => {
@@ -260,8 +276,8 @@ export function CashierCheckoutView({
       return;
     }
 
-    const purchase = buildPurchasePayload();
-    if (!purchase) {
+    const purchaseResult = buildPurchasePayload();
+    if (!purchaseResult.valid) {
       return;
     }
 
@@ -277,7 +293,7 @@ export function CashierCheckoutView({
       body: {
         scan_id: claimed.id,
         receipt: normalizedReceipt,
-        purchase,
+        purchase: purchaseResult.purchase,
       },
       idempotencyKey: idempotencyKeyRef.current,
     });
@@ -301,6 +317,22 @@ export function CashierCheckoutView({
         resetIntentKey();
         setReceiptError(
           "Struk ini sudah tercatat. Periksa riwayat sebelum melanjutkan.",
+        );
+        return;
+      }
+
+      if (res.code === "REWARD_CHANGED") {
+        resetIntentKey();
+        setTerminalBlockMessage(
+          "Harga atau status hadiah baru saja diubah oleh pemilik. Minta pelanggan membuat QR penukaran baru dengan harga terbaru.",
+        );
+        return;
+      }
+
+      if (res.code === "INSUFFICIENT_BALANCE") {
+        resetIntentKey();
+        setTerminalBlockMessage(
+          "Saldo pelanggan saat ini tidak mencukupi untuk menukar hadiah ini.",
         );
         return;
       }
@@ -376,7 +408,9 @@ export function CashierCheckoutView({
             <span>
               {expiredLocally
                 ? "Kedaluwarsa"
-                : `Sisa ${formatCountdown(remainingSeconds)}`}
+                : remainingSeconds === null
+                  ? "Sisa --:--"
+                  : `Sisa ${formatCountdown(remainingSeconds)}`}
             </span>
           </span>
         </div>
@@ -385,19 +419,37 @@ export function CashierCheckoutView({
           tabIndex={-1}
           className="type-screen-title text-[var(--text)]"
         >
-          {claimed.merchant_name}
+          {isRedeem && claimed.reward
+            ? `Tukar ${claimed.reward.name}`
+            : claimed.merchant_name}
         </h1>
         <p className="type-caption text-[var(--secondary)]">
-          {formatRuleSummary(claimed.mode, claimed.step_idr)} · Saldo sekarang{" "}
-          <strong className="tabular-nums font-bold text-[var(--text)]">
-            {claimed.balance} {unitLabel}
-          </strong>
+          {isRedeem && claimed.reward ? (
+            <>
+              {claimed.merchant_name} · Biaya{" "}
+              <strong className="tabular-nums font-bold text-[var(--text)]">
+                {claimed.reward.cost} {unitLabel}
+              </strong>{" "}
+              · Saldo{" "}
+              <strong className="tabular-nums font-bold text-[var(--text)]">
+                {claimed.balance} {unitLabel}
+              </strong>
+            </>
+          ) : (
+            <>
+              {formatRuleSummary(claimed.mode, claimed.step_idr)} · Saldo
+              sekarang{" "}
+              <strong className="tabular-nums font-bold text-[var(--text)]">
+                {claimed.balance} {unitLabel}
+              </strong>
+            </>
+          )}
         </p>
       </header>
 
       {bannerError ? <StatusBanner tone="error" message={bannerError} /> : null}
 
-      {expiredLocally ? (
+      {expiredLocally || terminalBlockMessage ? (
         <section className="flex flex-col gap-4 rounded-[20px] border border-[var(--danger)] bg-[var(--surface)] p-6">
           <div className="flex items-start gap-2.5 text-[var(--danger)]">
             <WarningCircleIcon
@@ -407,8 +459,8 @@ export function CashierCheckoutView({
               className="mt-0.5 shrink-0"
             />
             <p className="text-[16px] leading-[24px] font-semibold">
-              Batas waktu klaim telah habis. Minta pelanggan membuka QR baru
-              untuk melanjutkan transaksi.
+              {terminalBlockMessage ??
+                "Batas waktu klaim telah habis. Minta pelanggan membuka QR baru untuk melanjutkan transaksi."}
             </p>
           </div>
           <Action asChild variant="primary" fullWidth>
@@ -423,6 +475,23 @@ export function CashierCheckoutView({
           onSubmit={(event) => void handleSubmit(event)}
           className="flex flex-col gap-5 rounded-[20px] border border-[var(--divider)] bg-[var(--surface)] p-5 sm:p-6"
         >
+          {isRedeem && claimed.reward ? (
+            <div className="flex items-start gap-2.5 rounded-[14px] border border-[var(--primary-border)] bg-[var(--primary)]/20 p-4">
+              <GiftIcon
+                size={20}
+                weight="regular"
+                aria-hidden="true"
+                className="mt-0.5 shrink-0 text-[var(--text)]"
+              />
+              <p className="type-caption font-semibold text-[var(--text)]">
+                {claimed.reward.kind === "discount" &&
+                claimed.reward.discount_idr
+                  ? `Terapkan potongan ${formatRupiah(claimed.reward.discount_idr)} untuk ${claimed.reward.name} di sistem kasir/POS kedai sebelum mengonfirmasi.`
+                  : `Terapkan hadiah ${claimed.reward.name} di sistem kasir/POS kedai sebelum mengonfirmasi transaksi.`}
+              </p>
+            </div>
+          ) : null}
+
           <Field
             id="cashier-receipt"
             label="Nomor struk"
@@ -443,7 +512,28 @@ export function CashierCheckoutView({
             }}
           />
 
-          {claimed.mode === "stamp_receipt" ? (
+          {isRedeem ? (
+            <label className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-[12px] border border-[var(--divider)] bg-[var(--canvas)] px-4 py-3">
+              <input
+                type="checkbox"
+                checked={hasAdditionalPurchase}
+                disabled={statusUnknown}
+                onChange={(event) => {
+                  if (!statusUnknown) {
+                    resetIntentKey();
+                  }
+                  setHasAdditionalPurchase(event.target.checked);
+                  setPurchaseError(undefined);
+                }}
+                className="h-5 w-5 shrink-0 accent-[#211F1B]"
+              />
+              <span className="text-[15px] leading-[22px] font-semibold text-[var(--text)]">
+                Ada pembelian lain
+              </span>
+            </label>
+          ) : null}
+
+          {includePurchase && claimed.mode === "stamp_receipt" ? (
             <div className="flex flex-col gap-2">
               <label className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-[12px] border border-[var(--divider)] bg-[var(--canvas)] px-4 py-3">
                 <input
@@ -471,7 +561,7 @@ export function CashierCheckoutView({
             </div>
           ) : null}
 
-          {claimed.mode === "stamp_item" ? (
+          {includePurchase && claimed.mode === "stamp_item" ? (
             <Field
               id="cashier-items"
               label="Jumlah item berbayar"
@@ -494,7 +584,7 @@ export function CashierCheckoutView({
             />
           ) : null}
 
-          {claimed.mode === "points" ? (
+          {includePurchase && claimed.mode === "points" ? (
             <Field
               id="cashier-idr"
               label="Belanja memenuhi syarat (Rp)"
@@ -527,10 +617,14 @@ export function CashierCheckoutView({
               Perkiraan perubahan saldo
             </span>
             <p className="tabular-nums text-[20px] leading-[28px] font-extrabold text-[var(--text)]">
-              {claimed.balance} + {previewEarned} = {previewBalanceAfter}{" "}
-              {unitLabel}
+              {isRedeem
+                ? hasAdditionalPurchase
+                  ? `${claimed.balance} − ${rewardCost} + ${previewEarned} = ${previewBalanceAfter} ${unitLabel}`
+                  : `${claimed.balance} − ${rewardCost} = ${previewBalanceAfter} ${unitLabel}`
+                : `${claimed.balance} + ${previewEarned} = ${previewBalanceAfter} ${unitLabel}`}
             </p>
-            {claimed.mode === "points" &&
+            {includePurchase &&
+            claimed.mode === "points" &&
             parsedIdr !== null &&
             previewEarned === 0 &&
             claimed.step_idr ? (
