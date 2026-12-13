@@ -395,6 +395,10 @@ test.describe("T4.1 guest cards and wallet search", () => {
       const userIds = Array.from(trackedUserIds);
 
       if (createdMerchantIds.length > 0) {
+        await untypedService
+          .from("scan_sessions")
+          .delete()
+          .in("merchant_id", createdMerchantIds);
         await service
           .from("audit_events")
           .delete()
@@ -461,12 +465,16 @@ test.describe("T4.1 guest cards and wallet search", () => {
         trackedUserIds.add(guestUserId);
       }
 
-      // C3 kerangka tidak menampilkan QR tiruan atau kode 8 digit tiruan sebelum T5.1
+      // C3 menampilkan QR nyata dan kode cadangan 8 digit (4+4)
       await expect(page.getByRole("heading", { name: kopiSela.name })).toBeVisible();
-      await expect(page.locator("canvas, img[alt*='QR' i], svg[data-qr]")).toHaveCount(0);
+      const qrImg = page.locator("img[alt*='QR' i]");
+      await expect(qrImg).toBeVisible({ timeout: 15_000 });
+      const qrLoaded = await qrImg.evaluate(
+        (el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth > 0,
+      );
+      expect(qrLoaded).toBe(true);
       const mainText = (await page.locator("main").innerText()).trim();
-      expect(mainText).not.toMatch(/\b\d{8}\b/);
-      expect(mainText).not.toMatch(/\b\d{4}[-\s]\d{4}\b/);
+      expect(mainText).toMatch(/\b\d{4}\s\d{4}\b/);
 
       // Kembali ke /join/[slug]: sekarang menampilkan Buka kartu, bukan Ambil kartu
       await page.goto(`/join/${kopiSela.slug}`);

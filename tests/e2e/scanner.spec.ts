@@ -535,7 +535,7 @@ test.describe("T5.1 dual-context customer QR and cashier camera/fallback scanner
       };
       expect(secondClaimBody.error?.code).toBe("SCAN_USED");
       await expect(cashierBPage).toHaveURL(/\/cashier(?:\?.*)?$/);
-      await expect(cashierBPage.getByRole("alert")).toBeVisible();
+      await expect(cashierBPage.locator("main").getByRole("alert")).toBeVisible();
     } finally {
       await customerContext.close();
       await cashierAContext.close();

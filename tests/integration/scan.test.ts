@@ -179,6 +179,7 @@ describe("T5.1 one-time QR scan sessions, concurrent claim race, TTL expiry, and
   let kemangOutletId = "";
   let cipeteOutletId = "";
   let isolatedOutletId = "";
+  let outletRateLimit20Id = "";
   let rewardAId = "";
 
   let merchantBId = "";
@@ -236,9 +237,15 @@ describe("T5.1 one-time QR scan sessions, concurrent claim race, TTL expiry, and
           timezone: "Asia/Jakarta",
           state: "active",
         },
+        {
+          merchant_id: merchantAId,
+          name: "Blok M Isolasi",
+          timezone: "Asia/Jakarta",
+          state: "active",
+        },
       ])
       .select("id, name");
-    if (oAErr || !outletsA || outletsA.length !== 3) {
+    if (oAErr || !outletsA || outletsA.length !== 4) {
       throw new Error(`Gagal membuat outlet merchant A: ${oAErr?.message}`);
     }
     for (const o of outletsA) {
@@ -246,6 +253,7 @@ describe("T5.1 one-time QR scan sessions, concurrent claim race, TTL expiry, and
       if (o.name === "Kemang") kemangOutletId = o.id;
       if (o.name === "Cipete") cipeteOutletId = o.id;
       if (o.name === "Senopati Isolasi") isolatedOutletId = o.id;
+      if (o.name === "Blok M Isolasi") outletRateLimit20Id = o.id;
     }
 
     const { data: progA, error: pAErr } = await service
@@ -1250,6 +1258,56 @@ describe("T5.1 one-time QR scan sessions, concurrent claim race, TTL expiry, and
     );
     const cashierRetryAfter = Number(sixthClaimRes.headers.get("retry-after"));
     expect(Number.isFinite(cashierRetryAfter) && cashierRetryAfter >= 1).toBe(
+      true,
+    );
+
+    // 5. Batas laju 20/outlet dalam 5 menit: 4 kasir × 5 gagal = 20 gagal pada outletRateLimit20Id, lalu kasir ke-5 (0 gagal pribadi) tetap kena 429
+    const outletCashiers = await Promise.all(
+      [1, 2, 3, 4, 5].map((idx) =>
+        createVerifiedOtpCookieSession(`t51-outlet-rl-${idx}-${runId}`),
+      ),
+    );
+    for (const c of outletCashiers) {
+      trackedSessions.push(c);
+      trackedUserIds.add(c.userId);
+    }
+
+    const { error: outletStaffErr } = await service.from("staff").insert(
+      outletCashiers.map((c) => ({
+        user_id: c.userId,
+        merchant_id: merchantAId,
+        outlet_id: outletRateLimit20Id,
+        role: "cashier" as const,
+        active: true,
+      })),
+    );
+    expect(outletStaffErr).toBeNull();
+
+    for (const cashier of outletCashiers.slice(0, 4)) {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const failRes = await claimWithBody(cashier, {
+          outlet_id: outletRateLimit20Id,
+          backup_code: "9999 9999",
+        });
+        expect(failRes.status).toBe(404);
+      }
+    }
+
+    const freshFifthCashier = outletCashiers[4];
+    expect(freshFifthCashier).toBeDefined();
+    if (!freshFifthCashier) {
+      throw new Error("Kasir ke-5 untuk uji batas laju outlet tidak tersedia.");
+    }
+    const outlet21stRes = await claimWithBody(freshFifthCashier, {
+      outlet_id: outletRateLimit20Id,
+      backup_code: "0000 0000",
+    });
+    expect(outlet21stRes.status).toBe(429);
+    expect(((await outlet21stRes.json()) as ApiError).error.code).toBe(
+      "RATE_LIMITED",
+    );
+    const outletRetryAfter = Number(outlet21stRes.headers.get("retry-after"));
+    expect(Number.isFinite(outletRetryAfter) && outletRetryAfter >= 1).toBe(
       true,
     );
   });
