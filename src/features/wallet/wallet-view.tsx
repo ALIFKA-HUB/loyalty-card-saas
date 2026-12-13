@@ -3,6 +3,7 @@
 import {
   ArchiveBoxIcon,
   CoffeeIcon,
+  GiftIcon,
   MagnifyingGlassIcon,
   QrCodeIcon,
   SparkleIcon,
@@ -258,10 +259,21 @@ function HeroWalletCard({
           prefetch={false}
           tabIndex={0}
           aria-label={`Tampilkan QR ${card.merchant_name}`}
-          className="saffron-press inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[12px] bg-[var(--primary)] px-4 py-2.5 text-[15px] leading-[22px] font-bold text-[var(--on-primary)] hover:opacity-95"
+          className="saffron-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[12px] bg-[var(--primary)] px-4 py-2.5 text-[15px] leading-[22px] font-bold text-[var(--on-primary)] hover:opacity-95"
         >
           <QrCodeIcon size={20} weight="regular" aria-hidden="true" />
           <span>Tampilkan QR</span>
+        </Link>
+
+        <Link
+          href={`/wallet/${card.id}/rewards`}
+          prefetch={false}
+          tabIndex={0}
+          aria-label={`Hadiah ${card.merchant_name}`}
+          className="saffron-press inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-[12px] border border-[var(--secondary)] bg-[var(--surface)] px-4 py-2.5 text-[15px] leading-[22px] font-bold text-[var(--text)] hover:border-[var(--text)]"
+        >
+          <GiftIcon size={18} weight="regular" aria-hidden="true" />
+          <span>Hadiah</span>
         </Link>
       </div>
     </div>
