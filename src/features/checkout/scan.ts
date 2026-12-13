@@ -112,6 +112,19 @@ export const issueScanSchema = z
     }
   });
 
+export const rewardSelectionSchema = z
+  .object({
+    membership_id: z.string().uuid("ID kartu keanggotaan tidak valid."),
+    reward_id: z.string().uuid("ID hadiah tidak valid."),
+    reward_version: z
+      .number()
+      .int("Versi hadiah harus bilangan bulat.")
+      .min(1, "Versi hadiah tidak valid."),
+  })
+  .strict();
+
+export type RewardSelection = z.infer<typeof rewardSelectionSchema>;
+
 export const claimScanSchema = z
   .object({
     outlet_id: z.string().uuid("ID outlet tidak valid."),
@@ -398,6 +411,31 @@ export async function issueScan(
     purpose: issued.purpose,
     cost: safeCost,
   };
+}
+
+export async function requestRedemption(
+  actor: Actor,
+  input: RewardSelection,
+  context: RpcExecutionContext = {},
+): Promise<IssuedScan> {
+  const parsed = rewardSelectionSchema.safeParse(input);
+  if (!parsed.success) {
+    throw formatSchemaValidationError(
+      parsed.error,
+      "Pilihan hadiah penukaran tidak valid.",
+    );
+  }
+
+  return issueScan(
+    actor,
+    {
+      membership_id: parsed.data.membership_id,
+      purpose: "redeem",
+      reward_id: parsed.data.reward_id,
+      reward_version: parsed.data.reward_version,
+    },
+    context,
+  );
 }
 
 export async function claimScan(

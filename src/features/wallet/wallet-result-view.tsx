@@ -4,6 +4,7 @@ import {
   ArrowClockwiseIcon,
   CheckCircleIcon,
   ClockCounterClockwiseIcon,
+  GiftIcon,
   ShieldCheckIcon,
 } from "@phosphor-icons/react";
 import Link from "next/link";
@@ -195,22 +196,61 @@ export function WalletResultView({
         </section>
 
         <div className="flex flex-col gap-3">
-          <Action asChild variant="primary" fullWidth>
-            <Link href="/wallet" prefetch={false}>
-              <span>Selesai</span>
-            </Link>
-          </Action>
+          {rewardReady ? (
+            <>
+              <Action asChild variant="primary" fullWidth>
+                <Link href={`/wallet/${card.id}/rewards`} prefetch={false}>
+                  <GiftIcon size={20} weight="regular" aria-hidden="true" />
+                  <span>Lihat hadiah</span>
+                </Link>
+              </Action>
 
-          <Action asChild variant="secondary" fullWidth>
-            <Link href={`/wallet/${card.id}/history`} prefetch={false}>
-              <ClockCounterClockwiseIcon
-                size={20}
-                weight="regular"
-                aria-hidden="true"
-              />
-              <span>Riwayat</span>
-            </Link>
-          </Action>
+              <div className="grid grid-cols-2 gap-3">
+                <Action asChild variant="secondary" fullWidth>
+                  <Link href="/wallet" prefetch={false}>
+                    <span>Selesai</span>
+                  </Link>
+                </Action>
+                <Action asChild variant="secondary" fullWidth>
+                  <Link href={`/wallet/${card.id}/history`} prefetch={false}>
+                    <ClockCounterClockwiseIcon
+                      size={18}
+                      weight="regular"
+                      aria-hidden="true"
+                    />
+                    <span>Riwayat</span>
+                  </Link>
+                </Action>
+              </div>
+            </>
+          ) : (
+            <>
+              <Action asChild variant="primary" fullWidth>
+                <Link href="/wallet" prefetch={false}>
+                  <span>Selesai</span>
+                </Link>
+              </Action>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Action asChild variant="secondary" fullWidth>
+                  <Link href={`/wallet/${card.id}/rewards`} prefetch={false}>
+                    <GiftIcon size={18} weight="regular" aria-hidden="true" />
+                    <span>Lihat hadiah</span>
+                  </Link>
+                </Action>
+                <Action asChild variant="secondary" fullWidth>
+                  <Link href={`/wallet/${card.id}/history`} prefetch={false}>
+                    <ClockCounterClockwiseIcon
+                      size={18}
+                      weight="regular"
+                      aria-hidden="true"
+                    />
+                    <span>Riwayat</span>
+                  </Link>
+                </Action>
+              </div>
+            </>
+          )}
         </div>
 
         {isGuest ? (

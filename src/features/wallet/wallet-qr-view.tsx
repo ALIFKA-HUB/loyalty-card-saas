@@ -43,9 +43,17 @@ import { createSupabaseBrowserClient } from "@/shared/supabase/browser";
 import { Action } from "@/shared/ui/action";
 import { StatusBanner } from "@/shared/ui/status-banner";
 
+export interface RedeemQrTarget {
+  rewardId: string;
+  rewardVersion: number;
+  rewardName: string;
+  rewardCost: number;
+}
+
 export interface WalletQrViewProps {
   detail: CardDetailResponse;
   initialActiveScan: ActiveCardScan | null;
+  redeemTarget?: RedeemQrTarget | null;
 }
 
 type UiScanState =
@@ -76,9 +84,15 @@ function formatCountdown(totalSeconds: number): string {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-function purposeHeading(mode: CardDetailResponse["card"]["mode"], purpose: ScanPurpose): string {
+function purposeHeading(
+  mode: CardDetailResponse["card"]["mode"],
+  purpose: ScanPurpose,
+  redeemTarget: RedeemQrTarget | null,
+): string {
   if (purpose === "redeem") {
-    return "Penukaran hadiah";
+    return redeemTarget
+      ? `Tukar ${redeemTarget.rewardName}`
+      : "Penukaran hadiah";
   }
   return mode === "points" ? "Kumpulkan poin" : "Kumpulkan stamp";
 }
@@ -86,6 +100,7 @@ function purposeHeading(mode: CardDetailResponse["card"]["mode"], purpose: ScanP
 export function WalletQrView({
   detail,
   initialActiveScan,
+  redeemTarget = null,
 }: WalletQrViewProps): ReactElement {
   const router = useRouter();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -111,7 +126,12 @@ export function WalletQrView({
     }
     return "loading";
   });
-  const [purpose, setPurpose] = useState<ScanPurpose>("earn");
+  const [purpose, setPurpose] = useState<ScanPurpose>(
+    redeemTarget ? "redeem" : "earn",
+  );
+  const [issuedCost, setIssuedCost] = useState<number | null>(
+    redeemTarget ? redeemTarget.rewardCost : null,
+  );
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [backupCode, setBackupCode] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState<string | null>(
@@ -178,6 +198,15 @@ export function WalletQrView({
       }
 
       if (!res.ok) {
+        if (
+          (res.code === "REWARD_CHANGED" || res.code === "INSUFFICIENT_BALANCE") &&
+          redeemTarget
+        ) {
+          router.replace(
+            `/wallet/${card.id}/rewards/${encodeURIComponent(redeemTarget.rewardId)}?changed=1`,
+          );
+          return;
+        }
         if (res.status === 409 && res.code === "SCAN_BUSY") {
           setActionError(null);
           setIssueError(null);
@@ -233,6 +262,7 @@ export function WalletQrView({
         expiryCheckedForRef.current = null;
         setScanId(issued.id);
         setPurpose(issued.purpose);
+        setIssuedCost(issued.cost);
         setQrDataUrl(dataUrl);
         setBackupCode(issued.backup_code);
         setExpiresAt(issued.expires_at);
@@ -249,7 +279,7 @@ export function WalletQrView({
         setScanState("error");
       }
     },
-    [router],
+    [card.id, redeemTarget, router],
   );
 
   // Terbitkan sesi awal saat mount (tanpa memanggil dua kali di Strict Mode atau sesudah committed).
@@ -266,15 +296,23 @@ export function WalletQrView({
 
     if (!issuingPromiseRef.current) {
       const idempotencyKey = createIdempotencyKey();
+      const body = redeemTarget
+        ? {
+            membership_id: card.id,
+            purpose: "redeem" as const,
+            reward_id: redeemTarget.rewardId,
+            reward_version: redeemTarget.rewardVersion,
+          }
+        : {
+            membership_id: card.id,
+            purpose: "earn" as const,
+          };
       issuingPromiseRef.current = requestJson<IssuedScan>(
         "/api/v1/scan-sessions",
         {
           method: "POST",
           idempotencyKey,
-          body: {
-            membership_id: card.id,
-            purpose: "earn",
-          },
+          body,
         },
       );
     }
@@ -286,7 +324,7 @@ export function WalletQrView({
     return () => {
       effectActive = false;
     };
-  }, [applyIssuedResult, card.id, isArchived]);
+  }, [applyIssuedResult, card.id, isArchived, redeemTarget]);
 
   const handleIssueNewQr = useCallback(async () => {
     if (isArchived) {
@@ -302,18 +340,27 @@ export function WalletQrView({
     setExpiresAt(null);
     expiryCheckedForRef.current = null;
 
+    const body = redeemTarget
+      ? {
+          membership_id: card.id,
+          purpose: "redeem" as const,
+          reward_id: redeemTarget.rewardId,
+          reward_version: redeemTarget.rewardVersion,
+        }
+      : {
+          membership_id: card.id,
+          purpose: "earn" as const,
+        };
+
     const promise = requestJson<IssuedScan>("/api/v1/scan-sessions", {
       method: "POST",
       idempotencyKey: createIdempotencyKey(),
-      body: {
-        membership_id: card.id,
-        purpose: "earn",
-      },
+      body,
     });
     issuingPromiseRef.current = promise;
     const res = await promise;
     await applyIssuedResult(res, () => true);
-  }, [applyIssuedResult, card.id, isArchived]);
+  }, [applyIssuedResult, card.id, isArchived, redeemTarget]);
 
   const refreshScanStatus = useCallback(async () => {
     if (!scanId || pollingInFlightRef.current) {
@@ -553,7 +600,10 @@ export function WalletQrView({
           </h1>
 
           <p className="text-[16px] leading-[24px] font-semibold text-[var(--primary)]">
-            {purposeHeading(card.mode, purpose)}
+            {purposeHeading(card.mode, purpose, redeemTarget)}
+            {purpose === "redeem" && issuedCost !== null
+              ? ` · Biaya ${issuedCost} ${unitLabel}`
+              : ""}
           </p>
 
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -648,6 +698,21 @@ export function WalletQrView({
             <p className="type-caption tabular-nums text-[var(--secondary)]">
               Berlaku {formatCountdown(remainingSeconds)}
             </p>
+
+            {purpose === "redeem" ? (
+              <Action
+                variant="secondary"
+                fullWidth
+                pending={cancelling}
+                pendingLabel="Membatalkan…"
+                onClick={() => {
+                  void handleCancelScan();
+                }}
+              >
+                <ProhibitIcon size={20} weight="regular" aria-hidden="true" />
+                <span>Batalkan</span>
+              </Action>
+            ) : null}
           </section>
         ) : null}
 
@@ -821,14 +886,11 @@ export function WalletQrView({
         ) : null}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Action
-            variant="secondary"
-            fullWidth
-            disabled
-            disabledReason="Katalog hadiah tersedia pada tahap penukaran."
-          >
-            <GiftIcon size={20} weight="regular" aria-hidden="true" />
-            <span>Lihat hadiah</span>
+          <Action asChild variant="secondary" fullWidth>
+            <Link href={`/wallet/${card.id}/rewards`} prefetch={false}>
+              <GiftIcon size={20} weight="regular" aria-hidden="true" />
+              <span>Lihat hadiah</span>
+            </Link>
           </Action>
 
           <Action asChild variant="secondary" fullWidth>
