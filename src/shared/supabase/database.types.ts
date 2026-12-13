@@ -69,6 +69,43 @@ export type Database = {
           },
         ]
       }
+      idempotency_keys: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          expires_at: string
+          id: string
+          key: string
+          request_hash: string
+          response: NonNullable<Json>
+          status: number
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          key: string
+          request_hash: string
+          response: NonNullable<Json>
+          status: number
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          key?: string
+          request_hash?: string
+          response?: NonNullable<Json>
+          status?: number
+        }
+        Relationships: []
+      }
       invitations: {
         Row: {
           accepted_by: string | null
@@ -431,9 +468,137 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      _idempotency_lookup: {
+        Args: {
+          p_action: string
+          p_actor_id: string
+          p_key: string
+          p_request_hash: string
+        }
+        Returns: Json
+      }
       can_operate: { Args: { p_outlet_id: string }; Returns: boolean }
       is_owner: { Args: { p_merchant_id: string }; Returns: boolean }
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      rpc_accept_invitation: {
+        Args: {
+          p_idempotency_key: string
+          p_request_hash: string
+          p_request_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      rpc_admin_create_merchant: {
+        Args: {
+          p_idempotency_key: string
+          p_name: string
+          p_owner_email: string
+          p_request_hash: string
+          p_request_id: string
+          p_slug: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      rpc_admin_list_merchants: {
+        Args: {
+          p_cursor_created_at?: string
+          p_cursor_id?: string
+          p_limit?: number
+          p_state?: string
+        }
+        Returns: Json
+      }
+      rpc_admin_record_payment: {
+        Args: {
+          p_amount_idr: number
+          p_covers_until: string
+          p_idempotency_key: string
+          p_outlet_id: string
+          p_paid_at: string
+          p_reference: string
+          p_request_hash: string
+          p_request_id: string
+        }
+        Returns: Json
+      }
+      rpc_admin_reissue_invitation: {
+        Args: {
+          p_idempotency_key: string
+          p_invitation_id: string
+          p_request_hash: string
+          p_request_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      rpc_admin_set_outlet_subscription: {
+        Args: {
+          p_idempotency_key: string
+          p_monthly_idr: number
+          p_outlet_id: string
+          p_request_hash: string
+          p_request_id: string
+          p_trial_ends_at: string
+        }
+        Returns: Json
+      }
+      rpc_get_merchant_detail: {
+        Args: { p_merchant_id: string }
+        Returns: Json
+      }
+      rpc_list_staff_merchants: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      rpc_owner_create_cashier_invite: {
+        Args: {
+          p_email: string
+          p_idempotency_key: string
+          p_merchant_id: string
+          p_outlet_id: string
+          p_request_hash: string
+          p_request_id: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
+      rpc_owner_create_outlet: {
+        Args: {
+          p_idempotency_key: string
+          p_merchant_id: string
+          p_name: string
+          p_request_hash: string
+          p_request_id: string
+          p_timezone: string
+        }
+        Returns: Json
+      }
+      rpc_owner_update_outlet: {
+        Args: {
+          p_idempotency_key: string
+          p_merchant_id: string
+          p_name: string
+          p_outlet_id: string
+          p_request_hash: string
+          p_request_id: string
+          p_version: number
+        }
+        Returns: Json
+      }
+      rpc_owner_update_staff_status: {
+        Args: {
+          p_active: boolean
+          p_idempotency_key: string
+          p_merchant_id: string
+          p_request_hash: string
+          p_request_id: string
+          p_staff_id: string
+          p_version: number
+        }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never
