@@ -20,6 +20,10 @@ import {
 import { createIdempotencyKey, requestJson } from "@/shared/client/api";
 import { formatDateId, formatDateTimeId } from "@/shared/client/format";
 import {
+  formatPercentId,
+  type AdminPilotCohort,
+} from "@/shared/client/reports-types";
+import {
   badgeToneClasses,
   describeInvitationState,
   describeMerchantState,
@@ -101,6 +105,27 @@ export function AdminMerchantsView({
 
   const [reissuingId, setReissuingId] = useState<string | null>(null);
 
+  // ponytail: ringkasan kelompok pilot agregat langsung di A1 tanpa komponen terpisah
+  const [pilotCohortNum, setPilotCohortNum] = useState(1);
+  const [pilotState, setPilotState] = useState<"loading" | "error" | "full">(
+    accessStatus === "authorized" ? "loading" : "full",
+  );
+  const [pilotError, setPilotError] = useState("");
+  const [pilotData, setPilotData] = useState<AdminPilotCohort | null>(null);
+
+  const fetchPilotCohort = useCallback(async (cohort: number) => {
+    const res = await requestJson<AdminPilotCohort>(
+      `/api/v1/admin/pilot?cohort=${encodeURIComponent(String(cohort))}`,
+    );
+    if (!res.ok) {
+      setPilotError(res.message);
+      setPilotState("error");
+      return;
+    }
+    setPilotData(res.data);
+    setPilotState("full");
+  }, []);
+
   const fetchMerchants = useCallback(
     async (filterValue: string, cursor?: string) => {
       const query = new URLSearchParams();
@@ -165,12 +190,13 @@ export function AdminMerchantsView({
     queueMicrotask(() => {
       if (!cancelled) {
         void fetchMerchants("");
+        void fetchPilotCohort(1);
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [accessStatus, fetchMerchants]);
+  }, [accessStatus, fetchMerchants, fetchPilotCohort]);
 
   function openInviteOwnerForm(): void {
     setShowInviteForm(true);
@@ -432,6 +458,131 @@ export function AdminMerchantsView({
           </Action>
         </div>
       </div>
+
+      <section
+        aria-labelledby="pilot-cohort-heading"
+        className="flex flex-col gap-4 rounded-[20px] border border-[var(--divider)] bg-[var(--surface)] p-5 sm:p-6"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-1">
+            <h2
+              id="pilot-cohort-heading"
+              className="type-section-title text-[var(--text)]"
+            >
+              Kelompok pilot (100 anggota)
+            </h2>
+            <p className="type-caption text-[var(--secondary)]">
+              Ringkasan agregat kunjungan ulang 30 hari lintas kedai tanpa PII
+              pelanggan.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Action
+              variant="secondary"
+              size="compact"
+              disabled={pilotCohortNum <= 1 || pilotState === "loading"}
+              onClick={() => {
+                const next = Math.max(1, pilotCohortNum - 1);
+                setPilotCohortNum(next);
+                setPilotState("loading");
+                void fetchPilotCohort(next);
+              }}
+            >
+              <span>Sebelumnya</span>
+            </Action>
+            <span className="min-w-[96px] text-center tabular-nums text-[15px] font-bold text-[var(--text)]">
+              Kelompok {pilotCohortNum}
+            </span>
+            <Action
+              variant="secondary"
+              size="compact"
+              disabled={pilotState === "loading"}
+              onClick={() => {
+                const next = pilotCohortNum + 1;
+                setPilotCohortNum(next);
+                setPilotState("loading");
+                void fetchPilotCohort(next);
+              }}
+            >
+              <span>Berikutnya</span>
+            </Action>
+          </div>
+        </div>
+
+        <AsyncRegion
+          status={pilotState}
+          loadingLabel="Memuat ringkasan kelompok pilot"
+          errorMessage={pilotError}
+          errorAction={
+            <Action
+              variant="secondary"
+              size="compact"
+              onClick={() => {
+                setPilotState("loading");
+                void fetchPilotCohort(pilotCohortNum);
+              }}
+            >
+              <span>Muat ulang</span>
+            </Action>
+          }
+          emptyTitle="Belum ada data kelompok pilot"
+        >
+          {pilotData ? (
+            <div className="flex flex-col gap-3">
+              <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div className="rounded-[14px] border border-[var(--divider)] bg-[var(--canvas)] p-3.5">
+                  <dt className="type-caption text-[var(--secondary)]">
+                    Anggota terkumpul
+                  </dt>
+                  <dd className="mt-1 tabular-nums text-[20px] leading-[26px] font-bold text-[var(--text)]">
+                    {pilotData.size}/100
+                  </dd>
+                </div>
+                <div className="rounded-[14px] border border-[var(--divider)] bg-[var(--canvas)] p-3.5">
+                  <dt className="type-caption text-[var(--secondary)]">
+                    Selesai diamati (30 hari)
+                  </dt>
+                  <dd className="mt-1 tabular-nums text-[20px] leading-[26px] font-bold text-[var(--text)]">
+                    {pilotData.matured}
+                  </dd>
+                </div>
+                <div className="rounded-[14px] border border-[var(--divider)] bg-[var(--canvas)] p-3.5">
+                  <dt className="type-caption text-[var(--secondary)]">
+                    Kembali membeli
+                  </dt>
+                  <dd className="mt-1 tabular-nums text-[20px] leading-[26px] font-bold text-[var(--text)]">
+                    {pilotData.returned}
+                  </dd>
+                </div>
+                <div className="rounded-[14px] border border-[var(--divider)] bg-[var(--canvas)] p-3.5">
+                  <dt className="type-caption text-[var(--secondary)]">
+                    Kunjungan ulang 30 hari
+                  </dt>
+                  <dd className="mt-1 tabular-nums text-[18px] leading-[24px] font-bold text-[var(--text)]">
+                    {pilotData.return_rate !== null
+                      ? `${formatPercentId(pilotData.return_rate)}%`
+                      : pilotData.size < 100
+                        ? `Menunggu (${pilotData.size}/100)`
+                        : `Masih mengamati (${pilotData.matured}/100)`}
+                  </dd>
+                </div>
+              </dl>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[14px] text-[var(--secondary)]">
+                <span>
+                  Siap lengkap:{" "}
+                  <strong className="font-semibold text-[var(--text)]">
+                    {pilotData.ready_at
+                      ? formatDateId(pilotData.ready_at)
+                      : "Menunggu 100 anggota terkumpul"}
+                  </strong>
+                </span>
+                <span>Diperbarui {formatDateTimeId(pilotData.as_of)}</span>
+              </div>
+            </div>
+          ) : null}
+        </AsyncRegion>
+      </section>
 
       {bannerError ? <StatusBanner tone="error" message={bannerError} /> : null}
       {bannerWarning ? (
