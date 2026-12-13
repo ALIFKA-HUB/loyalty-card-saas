@@ -352,12 +352,13 @@ export function WalletQrView({
       } else if (status.state === "committed") {
         setScanState("committed");
         setRemainingSeconds(0);
+        router.push(`/wallet/${card.id}/result/${scanId}`);
         router.refresh();
       }
     } finally {
       pollingInFlightRef.current = false;
     }
-  }, [router, scanId]);
+  }, [card.id, router, scanId]);
 
   const isScanLive = Boolean(
     scanId && (scanState === "open" || scanState === "claimed"),
@@ -772,11 +773,19 @@ export function WalletQrView({
               </p>
             </div>
             <div className="flex w-full flex-col gap-3">
-              <Action asChild variant="primary" fullWidth>
-                <Link href="/wallet" prefetch={false}>
-                  Kembali ke dompet
-                </Link>
-              </Action>
+              {scanId ? (
+                <Action asChild variant="primary" fullWidth>
+                  <Link href={`/wallet/${card.id}/result/${scanId}`} prefetch={false}>
+                    Lihat hasil transaksi
+                  </Link>
+                </Action>
+              ) : (
+                <Action asChild variant="primary" fullWidth>
+                  <Link href="/wallet" prefetch={false}>
+                    Kembali ke dompet
+                  </Link>
+                </Action>
+              )}
               <Action
                 variant="secondary"
                 fullWidth
@@ -822,18 +831,15 @@ export function WalletQrView({
             <span>Lihat hadiah</span>
           </Action>
 
-          <Action
-            variant="secondary"
-            fullWidth
-            disabled
-            disabledReason="Riwayat transaksi tersedia pada tahap berikutnya."
-          >
-            <ClockCounterClockwiseIcon
-              size={20}
-              weight="regular"
-              aria-hidden="true"
-            />
-            <span>Riwayat</span>
+          <Action asChild variant="secondary" fullWidth>
+            <Link href={`/wallet/${card.id}/history`} prefetch={false}>
+              <ClockCounterClockwiseIcon
+                size={20}
+                weight="regular"
+                aria-hidden="true"
+              />
+              <span>Riwayat</span>
+            </Link>
           </Action>
         </div>
 
