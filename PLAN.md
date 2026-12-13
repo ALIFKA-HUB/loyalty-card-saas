@@ -292,12 +292,12 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS.
 - **Tes:** `tests/e2e/two-screen.spec.ts`, `tests/e2e/accessibility.spec.ts`.
 - **Masukan:** Seluruh API dan rute `DESIGN.md` `C1–C9`, `K1–K3`, `M1–M9` dan `A1–A3`.
 - **Keluaran:** `twoScreenFixture(): Promise<TwoScreenFixture>` dengan konteks pelanggan dan kasir terpisah.
-- [ ] Buat branch `test/t9-1-two-screen-e2e-ci` dari `main`.
-- [ ] Tulis tes `guestToRedemption`, `networkDropAfterCommit`, `realtimeLostPolling`, `repeatedSignalOnce`, `anonymousIsolation`, `closedOutletNoWrite`, `keyboardOnly` dan `viewport320`.
-- [ ] Jalankan `pnpm test:e2e tests/e2e/two-screen.spec.ts` untuk membuktikan kegagalan awal. Kasus gangguan jaringan memperlihatkan hasil salah atau alur belum lengkap. Simpan atomic commit `test(e2e): add dual-context customer-cashier and accessibility test suites` dengan komentar detail.
-- [ ] Isolasi fixture tiap tes. Jalankan dua browser context dan instance PostgreSQL nyata. Putus respons setelah commit, cek saldo melalui status, uji fallback tanpa Realtime. Jalankan Chromium dan WebKit serta axe pada layar kunci.
-- [ ] Ulangi tes sasaran bersama `pnpm test:e2e`. Pastikan seluruh perjalanan lolos, tidak ada operasi berganda, pelanggaran akses atau masalah aksesibilitas serius.
-- [ ] Periksa diff, simpan atomic commit `ci(github): enforce lint, typecheck, db, integration, and e2e gates`, `fix(e2e): stabilize dual-context network drop polling and 320px accessibility`, serta `docs(plan): mark T9.1 regression and CI complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
+- [x] Buat branch `test/t9-1-two-screen-e2e-ci` dari `main`.
+- [x] Tulis tes `guestToRedemption`, `networkDropAfterCommit`, `realtimeLostPolling`, `repeatedSignalOnce`, `anonymousIsolation`, `closedOutletNoWrite`, `keyboardOnly` dan `viewport320`.
+- [x] Jalankan `pnpm test:e2e tests/e2e/two-screen.spec.ts` untuk membuktikan kegagalan awal. Kasus gangguan jaringan memperlihatkan hasil salah atau alur belum lengkap. Simpan atomic commit `test(e2e): add dual-context customer-cashier and accessibility test suites` dengan komentar detail.
+- [x] Isolasi fixture tiap tes. Jalankan dua browser context dan instance PostgreSQL nyata. Putus respons setelah commit, cek saldo melalui status, uji fallback tanpa Realtime. Jalankan Chromium dan WebKit serta axe pada layar kunci.
+- [x] Ulangi tes sasaran bersama `pnpm test:e2e`. Pastikan seluruh perjalanan lolos, tidak ada operasi berganda, pelanggaran akses atau masalah aksesibilitas serius.
+- [x] Periksa diff, simpan atomic commit `ci(github): enforce lint, typecheck, db, integration, and e2e gates`, `fix(e2e): stabilize dual-context network drop polling and 320px accessibility`, serta `docs(plan): mark T9.1 regression and CI complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
 
 ### T9.2. Uji perangkat dan keputusan pilot
 - **Berkas:** `README.md`, `.env.example`, `.github/workflows/ci.yml`. Catat perangkat, versi browser, waktu, hasil serta penanggung jawab dalam catatan rilis internal tanpa identitas pelanggan.
