@@ -2,6 +2,7 @@
 
 import {
   ArchiveBoxIcon,
+  ClockCounterClockwiseIcon,
   CoffeeIcon,
   GiftIcon,
   MagnifyingGlassIcon,
@@ -13,6 +14,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { formatDateId } from "@/shared/client/format";
 import {
   evaluateCardColorContrast,
   unitLabelForMode,
@@ -253,28 +255,74 @@ function HeroWalletCard({
         </div>
       </article>
 
-      <div className="flex items-center justify-between gap-3 px-1">
-        <Link
-          href={`/wallet/${card.id}/qr`}
-          prefetch={false}
-          tabIndex={0}
-          aria-label={`Tampilkan QR ${card.merchant_name}`}
-          className="saffron-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[12px] bg-[var(--primary)] px-4 py-2.5 text-[15px] leading-[22px] font-bold text-[var(--on-primary)] hover:opacity-95"
-        >
-          <QrCodeIcon size={20} weight="regular" aria-hidden="true" />
-          <span>Tampilkan QR</span>
-        </Link>
+      {card.state === "closing" ? (
+        <div className="rounded-[12px] border border-[var(--focus)] bg-[var(--canvas)] px-3.5 py-2.5 text-[13px] leading-[19px] text-[var(--text)]">
+          <p className="font-semibold">
+            Masa penutupan: kumpulkan saldo baru sudah ditutup.
+            {card.redeem_until
+              ? ` Tukar saldo sebelum ${formatDateId(card.redeem_until)}.`
+              : ""}
+            {card.closing_outlet?.name
+              ? ` Lokasi penukaran: ${card.closing_outlet.name}.`
+              : ""}
+          </p>
+        </div>
+      ) : null}
 
-        <Link
-          href={`/wallet/${card.id}/rewards`}
-          prefetch={false}
-          tabIndex={0}
-          aria-label={`Hadiah ${card.merchant_name}`}
-          className="saffron-press inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-[12px] border border-[var(--secondary)] bg-[var(--surface)] px-4 py-2.5 text-[15px] leading-[22px] font-bold text-[var(--text)] hover:border-[var(--text)]"
-        >
-          <GiftIcon size={18} weight="regular" aria-hidden="true" />
-          <span>Hadiah</span>
-        </Link>
+      <div className="flex items-center justify-between gap-3 px-1">
+        {card.state === "closing" ? (
+          <>
+            <Link
+              href={`/wallet/${card.id}/rewards`}
+              prefetch={false}
+              tabIndex={0}
+              aria-label={`Lihat hadiah ${card.merchant_name}`}
+              className="saffron-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[12px] bg-[var(--primary)] px-4 py-2.5 text-[15px] leading-[22px] font-bold text-[var(--on-primary)] hover:opacity-95"
+            >
+              <GiftIcon size={20} weight="regular" aria-hidden="true" />
+              <span>Lihat hadiah</span>
+            </Link>
+
+            <Link
+              href={`/wallet/${card.id}/history`}
+              prefetch={false}
+              tabIndex={0}
+              aria-label={`Riwayat ${card.merchant_name}`}
+              className="saffron-press inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-[12px] border border-[var(--secondary)] bg-[var(--surface)] px-4 py-2.5 text-[15px] leading-[22px] font-bold text-[var(--text)] hover:border-[var(--text)]"
+            >
+              <ClockCounterClockwiseIcon
+                size={18}
+                weight="regular"
+                aria-hidden="true"
+              />
+              <span>Riwayat</span>
+            </Link>
+          </>
+        ) : (
+          <>
+            <Link
+              href={`/wallet/${card.id}/qr`}
+              prefetch={false}
+              tabIndex={0}
+              aria-label={`Tampilkan QR ${card.merchant_name}`}
+              className="saffron-press inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[12px] bg-[var(--primary)] px-4 py-2.5 text-[15px] leading-[22px] font-bold text-[var(--on-primary)] hover:opacity-95"
+            >
+              <QrCodeIcon size={20} weight="regular" aria-hidden="true" />
+              <span>Tampilkan QR</span>
+            </Link>
+
+            <Link
+              href={`/wallet/${card.id}/rewards`}
+              prefetch={false}
+              tabIndex={0}
+              aria-label={`Hadiah ${card.merchant_name}`}
+              className="saffron-press inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-[12px] border border-[var(--secondary)] bg-[var(--surface)] px-4 py-2.5 text-[15px] leading-[22px] font-bold text-[var(--text)] hover:border-[var(--text)]"
+            >
+              <GiftIcon size={18} weight="regular" aria-hidden="true" />
+              <span>Hadiah</span>
+            </Link>
+          </>
+        )}
       </div>
     </div>
   );
@@ -311,10 +359,18 @@ function StackedCardEdge({
       className={stackIndex === 1 ? "relative mt-3" : "relative -mt-4"}
     >
       <Link
-        href={`/wallet/${card.id}/qr`}
+        href={
+          card.state === "closing"
+            ? `/wallet/${card.id}/rewards`
+            : `/wallet/${card.id}/qr`
+        }
         prefetch={false}
         tabIndex={0}
-        aria-label={`Tampilkan QR ${card.merchant_name}`}
+        aria-label={
+          card.state === "closing"
+            ? `Lihat hadiah ${card.merchant_name}`
+            : `Tampilkan QR ${card.merchant_name}`
+        }
         style={{
           backgroundColor: color,
           color: contrast.textColor,
@@ -361,7 +417,9 @@ function StackedCardEdge({
               style={{ backgroundColor: subtleBadgeBg }}
               className="shrink-0 rounded-full px-2 py-0.5 text-[11px] leading-[14px] font-bold"
             >
-              Tutup
+              {card.redeem_until
+                ? `Tutup · ${formatDateId(card.redeem_until)}`
+                : "Tutup"}
             </span>
           ) : null}
         </div>
@@ -604,10 +662,10 @@ export function WalletView({
                             return (
                               <li key={card.id}>
                                 <Link
-                                  href={`/wallet/${card.id}/qr`}
+                                  href={`/wallet/${card.id}/history`}
                                   prefetch={false}
                                   tabIndex={0}
-                                  aria-label={`Tampilkan QR ${card.merchant_name}`}
+                                  aria-label={`Lihat riwayat ${card.merchant_name}`}
                                   className="saffron-press flex min-h-[64px] items-center justify-between gap-3 rounded-[16px] border border-[var(--divider)] bg-[var(--surface)] px-4 py-3 text-[var(--text)] hover:border-[var(--secondary)]"
                                 >
                                   <div className="min-w-0">
@@ -615,11 +673,19 @@ export function WalletView({
                                       {card.merchant_name}
                                     </p>
                                     <p className="type-caption text-[var(--secondary)]">
-                                      Program diarsipkan
+                                      Program diarsipkan ·{" "}
+                                      <span className="tabular-nums font-semibold">
+                                        {card.balance} {unitLabel}
+                                      </span>
                                     </p>
                                   </div>
-                                  <span className="shrink-0 tabular-nums text-[15px] leading-[22px] font-extrabold text-[var(--secondary)]">
-                                    {card.balance} {unitLabel}
+                                  <span className="inline-flex shrink-0 items-center gap-1.5 text-[14px] leading-[20px] font-bold text-[var(--primary)]">
+                                    <ClockCounterClockwiseIcon
+                                      size={16}
+                                      weight="regular"
+                                      aria-hidden="true"
+                                    />
+                                    <span>Lihat riwayat</span>
                                   </span>
                                 </Link>
                               </li>

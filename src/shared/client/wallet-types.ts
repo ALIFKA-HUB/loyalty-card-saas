@@ -26,6 +26,7 @@ export interface Card {
   last_activity_at: string;
   next_reward: CardNextReward | null;
   redeem_until: string | null;
+  closing_outlet?: { id: string; name: string } | null;
 }
 
 export interface WalletResponse {

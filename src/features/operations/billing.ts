@@ -95,12 +95,39 @@ export const recordPaymentSchema = z
     },
   );
 
+export const stopOutletSchema = z
+  .object({
+    reason: z
+      .string({ error: "Alasan penghentian outlet wajib diisi." })
+      .trim()
+      .min(3, "Alasan penghentian outlet minimal 3 karakter.")
+      .max(500, "Alasan penghentian outlet maksimal 500 karakter."),
+    closing_outlet_id: z
+      .string()
+      .uuid("ID outlet penukaran penutupan tidak valid.")
+      .nullable()
+      .optional(),
+  })
+  .strict();
+
 export type CreateMerchantInput = z.infer<typeof createMerchantSchema>;
 export type SetOutletSubscriptionInput = z.infer<typeof setOutletSubscriptionSchema>;
 export type RecordPaymentBody = z.infer<typeof recordPaymentSchema>;
+export type StopOutletBody = z.infer<typeof stopOutletSchema>;
 
 export interface PaymentInput extends RecordPaymentBody {
   outlet_id: string;
+}
+
+export interface StopOutletInput extends StopOutletBody {
+  outlet_id: string;
+}
+
+export interface StopOutletResult {
+  outlet_state: "stopped" | "redemption_only";
+  merchant_state: "active" | "closing";
+  redeem_until: string | null;
+  closing_outlet_id: string | null;
 }
 
 export interface CreateMerchantResult {
@@ -377,5 +404,40 @@ export async function recordPayment(
   }
 
   const envelope = data as unknown as RpcEnvelope<RecordPaymentResult>;
+  return envelope.data;
+}
+
+export async function stopOutlet(
+  actor: Actor,
+  input: StopOutletInput,
+  context: RpcExecutionContext = {},
+): Promise<StopOutletResult> {
+  requirePlatformAdmin(actor);
+  const supabase = await resolveSupabaseClient(context.supabase);
+  const idempotencyKey = context.idempotencyKey ?? crypto.randomUUID();
+  const requestId = context.requestId ?? crypto.randomUUID();
+  const normalizedReason = input.reason.trim();
+  const closingOutletId = input.closing_outlet_id ?? null;
+
+  const requestHash = hashCanonicalRequest("admin.outlets.stop", {
+    outlet_id: input.outlet_id,
+    reason: normalizedReason,
+    closing_outlet_id: closingOutletId,
+  });
+
+  const { data, error } = await supabase.rpc("rpc_admin_stop_outlet", {
+    p_outlet_id: input.outlet_id,
+    p_reason: normalizedReason,
+    p_closing_outlet_id: closingOutletId ?? undefined,
+    p_idempotency_key: idempotencyKey,
+    p_request_hash: requestHash,
+    p_request_id: requestId,
+  });
+
+  if (error) {
+    throw parseRpcError(error);
+  }
+
+  const envelope = data as unknown as RpcEnvelope<StopOutletResult>;
   return envelope.data;
 }
