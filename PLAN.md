@@ -192,12 +192,12 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS.
 - **Tes:** `tests/integration/sales.test.ts`, `supabase/tests/ledger.test.sql`.
 - **Masukan:** `ClaimedScan` `T5.1`, `Rule` `T3.2`, endpoint `/transactions` dan `/wallet/cards/:id/history`.
 - **Keluaran:** `commitSale(actor: Actor, input: SaleInput, key: UUID): Promise<Result>`, `readScan(actor: Actor, id: UUID): Promise<ScanStatus>`.
-- [ ] Buat branch `feat/t5-2-atomic-earn-retry-history` dari `main`.
-- [ ] Tulis tes `lostResponseReplay`, `sameKeyDifferentBody409`, `duplicateAcrossCards`, `sameNumberNextDay`, `zeroPointsPaidSale`, `lockRuleOnFirstSale`. Uji `9 + 3 = 12`.
-- [ ] Jalankan `pnpm test:integration tests/integration/sales.test.ts` untuk membuktikan kegagalan awal. Retry terhitung dua kali atau struk sama lolos dengan QR baru. Simpan atomic commit `test(sales): add idempotent earn commit and receipt uniqueness tests` dengan komentar detail.
-- [ ] Buat `transactions` lalu tambahkan `transaction_id` beserta foreign key ke `ledger_entries`. Izinkan `merge_id` null, perluas jenis entri dan tambahkan `CHECK` tepat satu asal serta indeks unik parsial sesuai `SPEC.md`. Pastikan transfer lama tetap valid. Implementasikan RPC commit, normalisasi struk, validasi batas angka, audit, idempotensi, update saldo, `K2–K3`, `C4` ringan dan `C9`. `GET` status menjadi acuan sesudah sinyal.
-- [ ] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan injeksi kegagalan sebelum commit mempertahankan saldo awal. Dua retry identik mengembalikan `transaction_id` sama.
-- [ ] Periksa diff, simpan atomic commit `feat(db): add transactions table and atomic earn commit RPC`, `feat(checkout): implement receipt normalization, idempotency replay, and history`, `feat(ui): build cashier checkout K2-K3 and customer result/history C4/C9`, serta `docs(plan): mark T5.2 atomic earn and retry reconciliation complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
+- [x] Buat branch `feat/t5-2-atomic-earn-retry-history` dari `main`.
+- [x] Tulis tes `lostResponseReplay`, `sameKeyDifferentBody409`, `duplicateAcrossCards`, `sameNumberNextDay`, `zeroPointsPaidSale`, `lockRuleOnFirstSale`. Uji `9 + 3 = 12`.
+- [x] Jalankan `pnpm test:integration tests/integration/sales.test.ts` untuk membuktikan kegagalan awal. Retry terhitung dua kali atau struk sama lolos dengan QR baru. Simpan atomic commit `test(sales): add idempotent earn commit and receipt uniqueness tests` dengan komentar detail.
+- [x] Buat `transactions` lalu tambahkan `transaction_id` beserta foreign key ke `ledger_entries`. Izinkan `merge_id` null, perluas jenis entri dan tambahkan `CHECK` tepat satu asal serta indeks unik parsial sesuai `SPEC.md`. Pastikan transfer lama tetap valid. Implementasikan RPC commit, normalisasi struk, validasi batas angka, audit, idempotensi, update saldo, `K2–K3`, `C4` ringan dan `C9`. `GET` status menjadi acuan sesudah sinyal.
+- [x] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan injeksi kegagalan sebelum commit mempertahankan saldo awal. Dua retry identik mengembalikan `transaction_id` sama.
+- [x] Periksa diff, simpan atomic commit `feat(db): add transactions table and atomic earn commit RPC`, `feat(checkout): implement receipt normalization, idempotency replay, and history`, `feat(ui): build cashier checkout K2-K3 and customer result/history C4/C9`, serta `docs(plan): mark T5.2 atomic earn and retry reconciliation complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
 
 ---
 

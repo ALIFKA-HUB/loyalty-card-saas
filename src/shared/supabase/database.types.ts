@@ -175,8 +175,9 @@ export type Database = {
           id: string
           kind: string
           membership_id: string
-          merge_id: string
+          merge_id: string | null
           sequence: number
+          transaction_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -186,8 +187,9 @@ export type Database = {
           id?: string
           kind: string
           membership_id: string
-          merge_id: string
+          merge_id?: string | null
           sequence: number
+          transaction_id?: string | null
         }
         Update: {
           balance_after?: number
@@ -196,8 +198,9 @@ export type Database = {
           id?: string
           kind?: string
           membership_id?: string
-          merge_id?: string
+          merge_id?: string | null
           sequence?: number
+          transaction_id?: string | null
         }
         Relationships: [
           {
@@ -212,6 +215,13 @@ export type Database = {
             columns: ["merge_id"]
             isOneToOne: false
             referencedRelation: "merge_intents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_entries_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
             referencedColumns: ["id"]
           },
         ]
@@ -817,6 +827,132 @@ export type Database = {
           },
         ]
       }
+      transactions: {
+        Row: {
+          actor_id: string
+          business_date: string
+          created_at: string
+          earned: number
+          eligible_idr: number | null
+          eligible_items: number | null
+          id: string
+          kind: string
+          membership_id: string
+          merchant_id: string
+          occurred_at: string
+          outlet_id: string
+          paid: boolean
+          reason: string | null
+          receipt: string | null
+          reversal_of: string | null
+          reward_id: string | null
+          scan_id: string | null
+          snapshot: NonNullable<Json>
+          spent: number
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          business_date: string
+          created_at?: string
+          earned: number
+          eligible_idr?: number | null
+          eligible_items?: number | null
+          id?: string
+          kind: string
+          membership_id: string
+          merchant_id: string
+          occurred_at?: string
+          outlet_id: string
+          paid: boolean
+          reason?: string | null
+          receipt?: string | null
+          reversal_of?: string | null
+          reward_id?: string | null
+          scan_id?: string | null
+          snapshot: NonNullable<Json>
+          spent: number
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          actor_id?: string
+          business_date?: string
+          created_at?: string
+          earned?: number
+          eligible_idr?: number | null
+          eligible_items?: number | null
+          id?: string
+          kind?: string
+          membership_id?: string
+          merchant_id?: string
+          occurred_at?: string
+          outlet_id?: string
+          paid?: boolean
+          reason?: string | null
+          receipt?: string | null
+          reversal_of?: string | null
+          reward_id?: string | null
+          scan_id?: string | null
+          snapshot?: NonNullable<Json>
+          spent?: number
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transactions_membership_id_fkey"
+            columns: ["membership_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: false
+            referencedRelation: "merchants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_merchant_membership_fk"
+            columns: ["merchant_id", "membership_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["merchant_id", "id"]
+          },
+          {
+            foreignKeyName: "transactions_merchant_outlet_fk"
+            columns: ["merchant_id", "outlet_id"]
+            isOneToOne: false
+            referencedRelation: "outlets"
+            referencedColumns: ["merchant_id", "id"]
+          },
+          {
+            foreignKeyName: "transactions_reversal_of_fkey"
+            columns: ["reversal_of"]
+            isOneToOne: true
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_reward_id_fkey"
+            columns: ["reward_id"]
+            isOneToOne: false
+            referencedRelation: "rewards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_scan_id_fkey"
+            columns: ["scan_id"]
+            isOneToOne: true
+            referencedRelation: "scan_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       wallets: {
         Row: {
           created_at: string
@@ -1117,6 +1253,18 @@ export type Database = {
         }
         Returns: Json
       }
+      rpc_tx_commit_sale: {
+        Args: {
+          p_idempotency_key: string
+          p_purchase: Json
+          p_receipt: string
+          p_request_hash: string
+          p_request_id?: string
+          p_scan_id: string
+        }
+        Returns: Json
+      }
+      rpc_tx_get_detail: { Args: { p_transaction_id: string }; Returns: Json }
       rpc_wallet_bind_merge_intent: {
         Args: { p_intent_id: string; p_proof_hash: string }
         Returns: Json
@@ -1128,6 +1276,15 @@ export type Database = {
           p_proof_hash: string
           p_request_hash?: string
           p_request_id?: string
+        }
+        Returns: Json
+      }
+      rpc_wallet_card_history: {
+        Args: {
+          p_cursor_id?: string
+          p_cursor_occurred_at?: string
+          p_limit?: number
+          p_membership_id: string
         }
         Returns: Json
       }

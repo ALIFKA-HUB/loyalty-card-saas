@@ -96,3 +96,14 @@ export interface MergeConfirmResult {
 export interface MergeCancelResult {
   state: "cancelled";
 }
+
+export interface WalletHistoryItem {
+  transaction_id: string;
+  occurred_at: string;
+  outlet_name: string;
+  earned: number;
+  spent: number;
+  kind: "sale" | "claim" | "reversal";
+  reward_name: string | null;
+  reversed: boolean;
+}
