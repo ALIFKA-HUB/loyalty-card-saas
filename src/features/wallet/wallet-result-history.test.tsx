@@ -143,6 +143,68 @@ describe("T5.2 C4 WalletResultView & C9 WalletHistoryView", () => {
     ).toBeInTheDocument();
   });
 
+  it("C4 gabungan & redeem-only: memisahkan −10 untuk hadiah dan +2 dari pembelian secara terpisah", () => {
+    const combinedScan: ScanStatus = {
+      id: "44444444-4444-4444-8444-444444444444",
+      state: "committed",
+      expires_at: "2026-12-13T08:01:30Z",
+      claim_until: "2026-12-13T08:02:00Z",
+      result: {
+        transaction_id: "tx-comb",
+        kind: "sale",
+        state: "committed",
+        earned: 2,
+        spent: 10,
+        balance_before: 12,
+        balance_after: 4,
+        occurred_at: "2026-12-13T08:12:00Z",
+        outlet_name: "Kemang",
+        reward_name: "Es kopi susu",
+      },
+    };
+
+    const { rerender } = render(
+      <WalletResultView
+        detail={DETAIL_STAMP}
+        initialScanStatus={combinedScan}
+        isGuest={false}
+      />,
+    );
+
+    expect(screen.getByText("−10 untuk Es kopi susu")).toBeInTheDocument();
+    expect(screen.getByText("+2 dari pembelian")).toBeInTheDocument();
+
+    const redeemOnlyScan: ScanStatus = {
+      ...combinedScan,
+      result: {
+        transaction_id: "tx-ro",
+        kind: "claim",
+        state: "committed",
+        earned: 0,
+        spent: 10,
+        balance_before: 12,
+        balance_after: 2,
+        occurred_at: "2026-12-13T08:12:00Z",
+        outlet_name: "Kemang",
+        reward_name: "Es kopi susu",
+      },
+    };
+
+    rerender(
+      <WalletResultView
+        detail={DETAIL_STAMP}
+        initialScanStatus={redeemOnlyScan}
+        isGuest={false}
+      />,
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "−10 stamp" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("−10 untuk Es kopi susu")).toBeInTheDocument();
+    expect(screen.queryByText(/dari pembelian/i)).not.toBeInTheDocument();
+  });
+
   it("C9 WalletHistoryView: menampilkan daftar transaksi dan state kosong ke Tampilkan QR", async () => {
     globalThis.fetch = vi.fn().mockResolvedValueOnce(
       new Response(

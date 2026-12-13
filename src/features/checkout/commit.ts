@@ -59,7 +59,7 @@ export const createSaleSchema = z
         (value) => RECEIPT_REGEX.test(value),
         "Nomor struk harus 1 hingga 64 karakter huruf, angka, titik, garis bawah, garis miring, atau tanda hubung tanpa spasi.",
       ),
-    purchase: purchaseSchema,
+    purchase: purchaseSchema.nullable(),
   })
   .strict();
 
@@ -151,7 +151,7 @@ export async function commitSale(
   const normalizedInput: {
     scan_id: string;
     receipt: string;
-    purchase: Exclude<TransactionPurchaseInput, null>;
+    purchase: TransactionPurchaseInput;
   } = createSaleSchema.parse(input);
 
   const parsedKey = uuidSchema.parse(idempotencyKey);
