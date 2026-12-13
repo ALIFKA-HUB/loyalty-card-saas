@@ -29,7 +29,7 @@ export function StatusBanner({
         isError
           ? "border-[var(--danger)] text-[var(--danger)]"
           : isWarning
-            ? "border-[var(--primary-border)] text-[var(--text)]"
+            ? "border-[var(--focus)] text-[var(--text)]"
             : "border-[var(--success)] text-[var(--success)]",
       ].join(" ")}
     >

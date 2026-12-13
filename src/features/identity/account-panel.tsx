@@ -21,7 +21,18 @@ import {
   type FormEvent,
   type ReactElement,
 } from "react";
-import { createSupabaseBrowserClient } from "@/shared/supabase/browser";
+import {
+  createIdempotencyKey,
+  requestJson,
+} from "@/shared/client/api";
+import type {
+  MergeIntentCreated,
+  WalletResponse,
+} from "@/shared/client/wallet-types";
+import {
+  createSupabaseBrowserClient,
+  createSupabaseMergeTargetBrowserClient,
+} from "@/shared/supabase/browser";
 import { Action } from "@/shared/ui/action";
 import { Field } from "@/shared/ui/field";
 
@@ -78,6 +89,14 @@ export function AccountPanel({
   const router = useRouter();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
+  const mergeTargetSupabase = useMemo(
+    () => createSupabaseMergeTargetBrowserClient(),
+    [],
+  );
+  const mergeIntentIdRef = useRef<string | null>(null);
+  const [guestCardCount, setGuestCardCount] = useState<number | null>(
+    initialGuest ? null : 0,
+  );
 
   const [emailInput, setEmailInput] = useState("");
   const [otpInput, setOtpInput] = useState("");
@@ -105,6 +124,28 @@ export function AccountPanel({
   }, [initialVerified]);
 
   useEffect(() => {
+    if (!initialGuest) {
+      return;
+    }
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) {
+        return;
+      }
+      void requestJson<WalletResponse>("/api/v1/wallet").then((res) => {
+        if (!cancelled && res.ok) {
+          setGuestCardCount(
+            res.data.cards.length + res.data.archived.length,
+          );
+        }
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialGuest]);
+
+  useEffect(() => {
     if (cooldownSeconds <= 0) {
       return;
     }
@@ -125,6 +166,52 @@ export function AccountPanel({
     guestPending ||
     signOutPending;
 
+  async function resolveGuestMergeIntent(): Promise<
+    | { shouldMerge: false }
+    | { shouldMerge: true; intentId: string }
+    | { shouldMerge: true; error: string }
+  > {
+    if (!initialGuest) {
+      return { shouldMerge: false };
+    }
+
+    let cardCount = guestCardCount;
+    if (cardCount === null) {
+      const walletRes = await requestJson<WalletResponse>("/api/v1/wallet");
+      if (walletRes.ok) {
+        cardCount =
+          walletRes.data.cards.length + walletRes.data.archived.length;
+        setGuestCardCount(cardCount);
+      } else {
+        cardCount = 0;
+      }
+    }
+
+    if (cardCount <= 0) {
+      return { shouldMerge: false };
+    }
+
+    if (mergeIntentIdRef.current) {
+      return { shouldMerge: true, intentId: mergeIntentIdRef.current };
+    }
+
+    const intentRes = await requestJson<MergeIntentCreated>(
+      "/api/v1/wallet/merge-intents",
+      {
+        method: "POST",
+        body: {},
+        idempotencyKey: createIdempotencyKey(),
+      },
+    );
+
+    if (!intentRes.ok) {
+      return { shouldMerge: true, error: intentRes.message };
+    }
+
+    mergeIntentIdRef.current = intentRes.data.id;
+    return { shouldMerge: true, intentId: intentRes.data.id };
+  }
+
   async function handleGoogleSignIn(): Promise<void> {
     if (anyAuthBusy) {
       return;
@@ -134,6 +221,33 @@ export function AccountPanel({
     setOauthPending(true);
 
     try {
+      const mergeResolution = await resolveGuestMergeIntent();
+      if (mergeResolution.shouldMerge && "error" in mergeResolution) {
+        setAlertMessage(mergeResolution.error);
+        setOauthPending(false);
+        return;
+      }
+
+      if (mergeResolution.shouldMerge) {
+        const mergeNext = `/account/merge?intent=${encodeURIComponent(mergeResolution.intentId)}`;
+        const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(mergeNext)}&merge_intent=${encodeURIComponent(mergeResolution.intentId)}`;
+        const { error } = await mergeTargetSupabase.auth.signInWithOAuth({
+          provider: "google",
+          options: { redirectTo },
+        });
+
+        if (error) {
+          setAlertMessage(
+            mapAuthErrorToIndonesian(
+              error.message,
+              "Gagal memulai login Google. Silakan coba lagi atau gunakan kode email.",
+            ),
+          );
+          setOauthPending(false);
+        }
+        return;
+      }
+
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
@@ -175,7 +289,11 @@ export function AccountPanel({
 
     setSendOtpPending(true);
     try {
-      const { error } = await supabase.auth.signInWithOtp({
+      const authClient =
+        initialGuest && (guestCardCount ?? 0) > 0
+          ? mergeTargetSupabase
+          : supabase;
+      const { error } = await authClient.auth.signInWithOtp({
         email: normalizedEmail,
         options: {
           shouldCreateUser: true,
@@ -235,7 +353,17 @@ export function AccountPanel({
 
     setVerifyOtpPending(true);
     try {
-      const { error } = await supabase.auth.verifyOtp({
+      const mergeResolution = await resolveGuestMergeIntent();
+      if (mergeResolution.shouldMerge && "error" in mergeResolution) {
+        setAlertMessage(mergeResolution.error);
+        return;
+      }
+
+      const authClient = mergeResolution.shouldMerge
+        ? mergeTargetSupabase
+        : supabase;
+
+      const { error } = await authClient.auth.verifyOtp({
         email: normalizedEmail,
         token: cleanedOtp,
         type: "email",
@@ -247,6 +375,16 @@ export function AccountPanel({
             error.message,
             "Kode verifikasi salah atau sudah kedaluwarsa. Periksa kode atau kirim ulang.",
           ),
+        );
+        return;
+      }
+
+      if (mergeResolution.shouldMerge) {
+        setStatusMessage(
+          "Akun terverifikasi. Memuat pratinjau penggabungan kartu…",
+        );
+        router.push(
+          `/account/merge?intent=${encodeURIComponent(mergeResolution.intentId)}`,
         );
         return;
       }
@@ -462,8 +600,9 @@ export function AccountPanel({
                 className="mt-0.5 shrink-0 text-[var(--primary)]"
               />
               <p className="type-caption text-[var(--secondary)]">
-                Kartu tamu hanya terikat pada browser ini. Jika data browser
-                dihapus atau HP berganti, saldo tamu bisa hilang permanen.
+                {initialGuest && (guestCardCount ?? 0) > 0
+                  ? `Dompet tamu ini menyimpan ${guestCardCount} kartu. Setelah masuk, Anda dapat meninjau saldo gabungan sebelum menyetujui pemindahan.`
+                  : "Kartu tamu hanya terikat pada browser ini. Jika data browser dihapus atau HP berganti, saldo tamu bisa hilang permanen."}
               </p>
             </div>
 

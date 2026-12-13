@@ -65,3 +65,34 @@ export function getCardInitials(name: string): string {
   const second = words[1]?.[0] ?? words[0]?.[1] ?? "";
   return `${first}${second}`.toUpperCase();
 }
+
+export interface MergeIntentCreated {
+  id: string;
+  expires_at: string;
+}
+
+export interface MergePreviewCard {
+  merchant_id: string;
+  merchant_name: string;
+  mode: ProgramMode;
+  source: number;
+  target: number;
+  result: number;
+}
+
+export interface MergePreview {
+  id: string;
+  version: number;
+  expires_at: string;
+  target_email: string | null;
+  cards: MergePreviewCard[];
+}
+
+export interface MergeConfirmResult {
+  merged_count: number;
+  cards: Card[];
+}
+
+export interface MergeCancelResult {
+  state: "cancelled";
+}
