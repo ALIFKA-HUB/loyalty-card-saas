@@ -203,6 +203,7 @@ export function CardPreview({
           </div>
         ) : (
           <div
+            role="img"
             aria-label={`${Math.min(displayBalance, stampSlots)} dari ${stampSlots} stamp terisi`}
             className="grid grid-cols-6 gap-1.5"
           >

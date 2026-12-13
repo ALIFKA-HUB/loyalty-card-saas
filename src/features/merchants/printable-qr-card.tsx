@@ -104,6 +104,7 @@ export function PrintableQrCard({
             />
           ) : (
             <div
+              role="status"
               aria-busy="true"
               aria-label="Menyiapkan kode QR pendaftaran"
               className="saffron-skeleton h-full w-full rounded-[8px] bg-[#DED9D0]"
