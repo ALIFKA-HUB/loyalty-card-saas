@@ -39,6 +39,7 @@ export type ErrorCode =
 export interface AppHttpErrorOptions {
   retryable?: boolean;
   fields?: Record<string, string>;
+  retryAfter?: number;
 }
 
 export class AppHttpError extends Error {
@@ -46,6 +47,7 @@ export class AppHttpError extends Error {
   readonly code: ErrorCode;
   readonly retryable: boolean;
   readonly fields?: Record<string, string>;
+  readonly retryAfter?: number;
 
   constructor(
     status: number,
@@ -60,6 +62,13 @@ export class AppHttpError extends Error {
     this.retryable = options.retryable ?? false;
     if (options.fields && Object.keys(options.fields).length > 0) {
       this.fields = options.fields;
+    }
+    if (
+      typeof options.retryAfter === "number" &&
+      Number.isFinite(options.retryAfter) &&
+      options.retryAfter > 0
+    ) {
+      this.retryAfter = Math.ceil(options.retryAfter);
     }
   }
 }
@@ -137,6 +146,11 @@ export function jsonError(
       payload.fields = error.fields;
     }
 
+    const responseHeaders = mergeNoStoreHeaders(headers);
+    if (error.retryAfter !== undefined) {
+      responseHeaders.set("Retry-After", String(error.retryAfter));
+    }
+
     return NextResponse.json(
       {
         error: payload,
@@ -144,7 +158,7 @@ export function jsonError(
       },
       {
         status: error.status,
-        headers: mergeNoStoreHeaders(headers),
+        headers: responseHeaders,
       },
     );
   }

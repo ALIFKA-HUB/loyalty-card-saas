@@ -19,9 +19,30 @@ export type ApiResult<T> =
       code: string;
       message: string;
       retryable: boolean;
+      retryAfter?: number;
       fields?: Record<string, string>;
       requestId?: string;
     };
+
+function parseRetryAfterHeader(response: Response): number | undefined {
+  const raw = response.headers.get("retry-after")?.trim();
+  if (!raw) {
+    return undefined;
+  }
+
+  const seconds = Number(raw);
+  if (Number.isFinite(seconds) && seconds > 0) {
+    return Math.ceil(seconds);
+  }
+
+  const targetMs = Date.parse(raw);
+  if (Number.isFinite(targetMs)) {
+    const diffSeconds = Math.ceil((targetMs - Date.now()) / 1000);
+    return diffSeconds > 0 ? diffSeconds : undefined;
+  }
+
+  return undefined;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -130,12 +151,14 @@ export async function requestJson<T>(
             : "Permintaan gagal diproses. Periksa kembali isian Anda lalu coba lagi.";
 
     const mapped = readErrorMessage(parsedBody, fallbackMessage);
+    const retryAfter = parseRetryAfterHeader(response);
     return {
       ok: false,
       status: response.status,
       code: mapped.code,
       message: mapped.message,
       retryable: mapped.retryable,
+      ...(retryAfter !== undefined ? { retryAfter } : {}),
       fields: mapped.fields,
       requestId,
     };
@@ -216,12 +239,14 @@ export async function requestFormData<T>(
       parsedBody,
       "Gagal mengunggah berkas. Pastikan format PNG/WebP maksimal 2 MiB.",
     );
+    const retryAfter = parseRetryAfterHeader(response);
     return {
       ok: false,
       status: response.status,
       code: mapped.code,
       message: mapped.message,
       retryable: mapped.retryable,
+      ...(retryAfter !== undefined ? { retryAfter } : {}),
       fields: mapped.fields,
       requestId,
     };
