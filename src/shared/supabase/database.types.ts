@@ -1176,6 +1176,17 @@ export type Database = {
         }
         Returns: Json
       }
+      rpc_admin_stop_outlet: {
+        Args: {
+          p_closing_outlet_id?: string
+          p_idempotency_key?: string
+          p_outlet_id: string
+          p_reason: string
+          p_request_hash?: string
+          p_request_id?: string
+        }
+        Returns: Json
+      }
       rpc_get_merchant_detail: {
         Args: { p_merchant_id: string }
         Returns: Json
@@ -1316,6 +1327,19 @@ export type Database = {
           p_version: number
         }
         Returns: Json
+      }
+      rpc_reconcile_balances: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          actual: number
+          detail: string
+          difference: number
+          expected: number
+          kind: string
+          membership_id: string
+          merchant_id: string
+          reference_id: string
+        }[]
       }
       rpc_scan_cancel: {
         Args: { p_request_id?: string; p_scan_id: string }

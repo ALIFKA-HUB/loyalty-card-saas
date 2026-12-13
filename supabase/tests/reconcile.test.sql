@@ -50,29 +50,34 @@ SELECT
   '40000000-0000-4000-8000-000000000002'::uuid,
   '20000000-0000-4000-8000-000000000001'::uuid,
   p.id,
-  5
+  0
 FROM public.programs p
 WHERE p.merchant_id = '20000000-0000-4000-8000-000000000001'::uuid
-ON CONFLICT (wallet_id, merchant_id) DO UPDATE
-SET balance = EXCLUDED.balance;
+ON CONFLICT DO NOTHING;
 
--- Sisipkan entri buku besar untuk mencocokkan selisih 5 pada kartu uji tersebut
+-- Sisipkan entri buku besar untuk mencocokkan saldo kartu uji tersebut (saldo awal 5 selaras)
 DO $$
 DECLARE
   v_membership_id uuid;
   v_tx_id uuid := 'a9000000-0000-4000-8000-000000000001'::uuid;
   v_current_sum bigint;
+  v_next_seq bigint;
 BEGIN
   SELECT id INTO v_membership_id
   FROM public.memberships
   WHERE wallet_id = '40000000-0000-4000-8000-000000000002'::uuid
-    AND merchant_id = '20000000-0000-4000-8000-000000000001'::uuid;
+    AND merchant_id = '20000000-0000-4000-8000-000000000001'::uuid
+  LIMIT 1;
 
   SELECT COALESCE(SUM(delta), 0) INTO v_current_sum
   FROM public.ledger_entries
   WHERE membership_id = v_membership_id;
 
-  IF (5 - v_current_sum) <> 0 THEN
+  SELECT COALESCE(MAX(sequence), 0) + 1 INTO v_next_seq
+  FROM public.ledger_entries
+  WHERE membership_id = v_membership_id;
+
+  IF v_current_sum = 0 THEN
     INSERT INTO public.transactions (
       id, merchant_id, outlet_id, membership_id, actor_id, kind,
       receipt, business_date, occurred_at, paid, eligible_items, earned, spent, snapshot
@@ -94,9 +99,14 @@ BEGIN
       '{"balance_before":0,"balance_after":5}'::jsonb
     );
 
-    INSERT INTO public.ledger_entries (transaction_id, membership_id, delta)
-    VALUES (v_tx_id, v_membership_id, (5 - v_current_sum)::bigint);
+    INSERT INTO public.ledger_entries (transaction_id, membership_id, kind, delta, balance_after, sequence)
+    VALUES (v_tx_id, v_membership_id, 'earn', 5, 5, v_next_seq);
+    v_current_sum := 5;
   END IF;
+
+  UPDATE public.memberships
+  SET balance = v_current_sum::int
+  WHERE id = v_membership_id;
 END $$;
 
 -- Admin platform: kartu uji yang selaras tidak dilaporkan sebagai mismatch
@@ -116,12 +126,7 @@ SELECT is(
     SELECT count(*)::int
     FROM public.rpc_reconcile_balances() d
     WHERE d.kind = 'balance_mismatch'
-      AND d.membership_id = (
-        SELECT id
-        FROM public.memberships
-        WHERE wallet_id = '40000000-0000-4000-8000-000000000002'::uuid
-          AND merchant_id = '20000000-0000-4000-8000-000000000001'::uuid
-      )
+      AND d.membership_id = 'd9000000-0000-4000-8000-000000000001'::uuid
   ),
   0,
   'reconcile: balanced membership reports zero balance_mismatch'
@@ -151,12 +156,7 @@ SELECT is(
     SELECT d.difference
     FROM public.rpc_reconcile_balances() d
     WHERE d.kind = 'balance_mismatch'
-      AND d.membership_id = (
-        SELECT id
-        FROM public.memberships
-        WHERE wallet_id = '40000000-0000-4000-8000-000000000002'::uuid
-          AND merchant_id = '20000000-0000-4000-8000-000000000001'::uuid
-      )
+      AND d.membership_id = 'd9000000-0000-4000-8000-000000000001'::uuid
   ),
   7::bigint,
   'detectUnbalancedLedger: reports exact balance discrepancy when membership diverges from ledger'
@@ -168,37 +168,36 @@ RESET ROLE;
 DO $$
 DECLARE
   v_membership_id uuid;
-  v_tx_id uuid := 'a9000000-0000-4000-8000-000000000002'::uuid;
   v_merge_id uuid := 'f9000000-0000-4000-8000-000000000001'::uuid;
+  v_next_seq bigint;
+  v_current_sum bigint;
 BEGIN
   SELECT id INTO v_membership_id
   FROM public.memberships
   WHERE wallet_id = '40000000-0000-4000-8000-000000000002'::uuid
-    AND merchant_id = '20000000-0000-4000-8000-000000000001'::uuid;
+    AND merchant_id = '20000000-0000-4000-8000-000000000001'::uuid
+  LIMIT 1;
 
-  INSERT INTO public.transactions (
-    id, merchant_id, outlet_id, membership_id, actor_id, kind,
-    receipt, business_date, occurred_at, paid, eligible_items, earned, spent, snapshot
-  )
+  SELECT COALESCE(SUM(delta), 0) INTO v_current_sum
+  FROM public.ledger_entries
+  WHERE membership_id = v_membership_id;
+
+  SELECT COALESCE(MAX(sequence), 0) + 1 INTO v_next_seq
+  FROM public.ledger_entries
+  WHERE membership_id = v_membership_id;
+
+  INSERT INTO public.merge_intents (id, guest_wallet_id, target_wallet_id, proof_hash, expires_at, state)
   VALUES (
-    v_tx_id,
-    '20000000-0000-4000-8000-000000000001'::uuid,
-    NULL,
-    v_membership_id,
-    '10000000-0000-4000-8000-000000000009'::uuid,
-    'transfer_in',
-    NULL,
-    (now() AT TIME ZONE 'Asia/Jakarta')::date,
-    now(),
-    false,
-    0,
-    3,
-    0,
-    '{"balance_before":12,"balance_after":15}'::jsonb
+    v_merge_id,
+    '40000000-0000-4000-8000-000000000001'::uuid,
+    '40000000-0000-4000-8000-000000000002'::uuid,
+    '\xdeadbeef09'::bytea,
+    now() + interval '10 minutes',
+    'confirmed'
   );
 
-  INSERT INTO public.ledger_entries (transaction_id, membership_id, delta, merge_id)
-  VALUES (v_tx_id, v_membership_id, 3, v_merge_id);
+  INSERT INTO public.ledger_entries (membership_id, merge_id, kind, delta, balance_after, sequence)
+  VALUES (v_membership_id, v_merge_id, 'transfer_in', 3, v_current_sum + 3, v_next_seq);
 END $$;
 
 SELECT set_config(
