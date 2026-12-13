@@ -7,7 +7,17 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { readPublicEnv } from "@/shared/server/env";
+import { MERGE_TARGET_COOKIE_NAME } from "./browser";
 import type { Database } from "./database.types";
+
+function isHttpsRequest(request: Request): boolean {
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  return request.url.startsWith("https://") || forwardedProto === "https";
+}
 
 export async function createSupabaseServerClient(): Promise<
   SupabaseClient<Database>
@@ -41,26 +51,31 @@ export async function createSupabaseServerClient(): Promise<
 export function createSupabaseRequestClient(
   request: Request,
   responseHeaders?: Headers,
+  cookieName?: string,
 ): SupabaseClient<Database> {
   const { NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY } =
     readPublicEnv();
 
-  const forwardedProto = request.headers
-    .get("x-forwarded-proto")
-    ?.split(",")[0]
-    ?.trim()
-    .toLowerCase();
-  const isHttps =
-    request.url.startsWith("https://") || forwardedProto === "https";
-
+  const isHttps = isHttpsRequest(request);
   const authHeader = request.headers.get("authorization")?.trim();
   const bearerHeader =
-    authHeader && /^bearer\s+\S+/i.test(authHeader) ? authHeader : undefined;
+    !cookieName && authHeader && /^bearer\s+\S+/i.test(authHeader)
+      ? authHeader
+      : undefined;
 
   return createServerClient<Database>(
     NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      ...(cookieName
+        ? {
+            cookieOptions: {
+              name: cookieName,
+              sameSite: "lax",
+              path: "/",
+            },
+          }
+        : {}),
       ...(bearerHeader
         ? {
             global: {
@@ -95,4 +110,59 @@ export function createSupabaseRequestClient(
       },
     },
   );
+}
+
+export function createSupabaseMergeTargetRequestClient(
+  request: Request,
+  responseHeaders?: Headers,
+): SupabaseClient<Database> {
+  return createSupabaseRequestClient(
+    request,
+    responseHeaders,
+    MERGE_TARGET_COOKIE_NAME,
+  );
+}
+
+export function hasMergeTargetCookies(request: Request): boolean {
+  const cookieHeader = request.headers.get("cookie") ?? "";
+  if (!cookieHeader) {
+    return false;
+  }
+  const parsed = parseCookieHeader(cookieHeader);
+  return parsed.some(
+    (entry) =>
+      entry.name === MERGE_TARGET_COOKIE_NAME ||
+      entry.name.startsWith(`${MERGE_TARGET_COOKIE_NAME}.`),
+  );
+}
+
+export function clearMergeTargetCookies(
+  request: Request,
+  responseHeaders: Headers,
+): void {
+  const isHttps = isHttpsRequest(request);
+  const cookieHeader = request.headers.get("cookie") ?? "";
+  const parsed = cookieHeader ? parseCookieHeader(cookieHeader) : [];
+  const namesToClear = new Set<string>([MERGE_TARGET_COOKIE_NAME]);
+
+  for (const entry of parsed) {
+    if (
+      entry.name === MERGE_TARGET_COOKIE_NAME ||
+      entry.name.startsWith(`${MERGE_TARGET_COOKIE_NAME}.`)
+    ) {
+      namesToClear.add(entry.name);
+    }
+  }
+
+  for (const name of namesToClear) {
+    responseHeaders.append(
+      "Set-Cookie",
+      serializeCookieHeader(name, "", {
+        path: "/",
+        sameSite: "lax",
+        secure: isHttps,
+        maxAge: 0,
+      }),
+    );
+  }
 }

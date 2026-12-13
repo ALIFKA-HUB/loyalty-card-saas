@@ -167,6 +167,55 @@ export type Database = {
           },
         ]
       }
+      ledger_entries: {
+        Row: {
+          balance_after: number
+          created_at: string
+          delta: number
+          id: string
+          kind: string
+          membership_id: string
+          merge_id: string
+          sequence: number
+        }
+        ComputedFields: never
+        Insert: {
+          balance_after: number
+          created_at?: string
+          delta: number
+          id?: string
+          kind: string
+          membership_id: string
+          merge_id: string
+          sequence: number
+        }
+        Update: {
+          balance_after?: number
+          created_at?: string
+          delta?: number
+          id?: string
+          kind?: string
+          membership_id?: string
+          merge_id?: string
+          sequence?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ledger_entries_membership_id_fkey"
+            columns: ["membership_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_entries_merge_id_fkey"
+            columns: ["merge_id"]
+            isOneToOne: false
+            referencedRelation: "merge_intents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       memberships: {
         Row: {
           balance: number
@@ -281,6 +330,61 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "outlets"
             referencedColumns: ["merchant_id", "id"]
+          },
+        ]
+      }
+      merge_intents: {
+        Row: {
+          created_at: string
+          expires_at: string
+          guest_wallet_id: string
+          id: string
+          proof_hash: string
+          snapshot: Json | null
+          state: string
+          target_wallet_id: string | null
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          guest_wallet_id: string
+          id?: string
+          proof_hash: string
+          snapshot?: Json | null
+          state?: string
+          target_wallet_id?: string | null
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          guest_wallet_id?: string
+          id?: string
+          proof_hash?: string
+          snapshot?: Json | null
+          state?: string
+          target_wallet_id?: string | null
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "merge_intents_guest_wallet_id_fkey"
+            columns: ["guest_wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "merge_intents_target_wallet_id_fkey"
+            columns: ["target_wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -638,6 +742,10 @@ export type Database = {
     Functions: {
       _build_program_detail: { Args: { p_program_id: string }; Returns: Json }
       _build_wallet_card: { Args: { p_membership_id: string }; Returns: Json }
+      _compute_merge_snapshot: {
+        Args: { p_guest_wallet_id: string; p_target_wallet_id: string }
+        Returns: Json
+      }
       _idempotency_lookup: {
         Args: {
           p_action: string
@@ -838,7 +946,45 @@ export type Database = {
         }
         Returns: Json
       }
+      rpc_wallet_bind_merge_intent: {
+        Args: { p_intent_id: string; p_proof_hash: string }
+        Returns: Json
+      }
+      rpc_wallet_cancel_merge: {
+        Args: {
+          p_idempotency_key?: string
+          p_intent_id: string
+          p_proof_hash: string
+          p_request_hash?: string
+          p_request_id?: string
+        }
+        Returns: Json
+      }
+      rpc_wallet_confirm_merge: {
+        Args: {
+          p_idempotency_key?: string
+          p_intent_id: string
+          p_proof_hash: string
+          p_request_hash?: string
+          p_request_id?: string
+          p_version: number
+        }
+        Returns: Json
+      }
+      rpc_wallet_create_merge_intent: {
+        Args: {
+          p_idempotency_key?: string
+          p_proof_hash: string
+          p_request_hash?: string
+          p_request_id?: string
+        }
+        Returns: Json
+      }
       rpc_wallet_get_card: { Args: { p_membership_id: string }; Returns: Json }
+      rpc_wallet_get_merge_preview: {
+        Args: { p_intent_id: string; p_proof_hash: string }
+        Returns: Json
+      }
       rpc_wallet_join_card: {
         Args: {
           p_idempotency_key?: string

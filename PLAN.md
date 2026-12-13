@@ -164,12 +164,12 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS.
 - **Tes:** `tests/integration/merge.test.ts`.
 - **Masukan:** Dua sesi `T2`, kartu `T4.1`, endpoint `/wallet/merge-intents`.
 - **Keluaran:** `previewMerge(actor: Actor, intent: UUID): Promise<MergePreview>`, `confirmMerge(actor: Actor, intent: UUID, version: number): Promise<Card[]>`.
-- [ ] Buat branch `feat/t4-2-consented-wallet-merge` dari `main`.
-- [ ] Tulis tes `guestTwoPlusEightIsTen`, `retryStillTen`, `staleSnapshot`, `forgedProof`, `cancelRestoresGuest` dan `moveDistinctBrand`. Jumlah bersih kedua entri transfer harus nol.
-- [ ] Jalankan `pnpm test:integration tests/integration/merge.test.ts` untuk membuktikan kegagalan awal. Saldo gabungan tidak sesuai atau konfirmasi ulang menghasilkan transfer kedua. Simpan atomic commit `test(merge): add integration tests for consented balance merge and ledger zero-sum` dengan komentar detail.
-- [ ] Buat `merge_intents` dan `ledger_entries` khusus transfer. Pada migrasi ini wajibkan `merge_id` dan batasi jenis ke `transfer_in` serta `transfer_out`. Siapkan saldo awal lewat fixture terisolasi. Gunakan cookie terpisah, snapshot versi dan lock terurut. Tampilkan `C7–C8`. Pertahankan sesi tamu saat batal.
-- [ ] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan login tujuan yang berbeda tidak bisa memakai bukti yang sudah terikat. Kartu akhir 10, asal 0 dan akses asal ditutup.
-- [ ] Periksa diff, simpan atomic commit `feat(db): create merge_intents and zero-sum transfer ledger_entries`, `feat(merge): implement ordered lock wallet merge preview and confirmation UI`, serta `docs(plan): mark T4.2 consented merge complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
+- [x] Buat branch `feat/t4-2-consented-wallet-merge` dari `main`.
+- [x] Tulis tes `guestTwoPlusEightIsTen`, `retryStillTen`, `staleSnapshot`, `forgedProof`, `cancelRestoresGuest` dan `moveDistinctBrand`. Jumlah bersih kedua entri transfer harus nol.
+- [x] Jalankan `pnpm test:integration tests/integration/merge.test.ts` untuk membuktikan kegagalan awal. Saldo gabungan tidak sesuai atau konfirmasi ulang menghasilkan transfer kedua. Simpan atomic commit `test(merge): add integration tests for consented balance merge and ledger zero-sum` dengan komentar detail.
+- [x] Buat `merge_intents` dan `ledger_entries` khusus transfer. Pada migrasi ini wajibkan `merge_id` dan batasi jenis ke `transfer_in` serta `transfer_out`. Siapkan saldo awal lewat fixture terisolasi. Gunakan cookie terpisah, snapshot versi dan lock terurut. Tampilkan `C7–C8`. Pertahankan sesi tamu saat batal.
+- [x] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan login tujuan yang berbeda tidak bisa memakai bukti yang sudah terikat. Kartu akhir 10, asal 0 dan akses asal ditutup.
+- [x] Periksa diff, simpan atomic commit `feat(db): create merge_intents and zero-sum transfer ledger_entries`, `feat(merge): implement ordered lock wallet merge preview and confirmation UI`, serta `docs(plan): mark T4.2 consented merge complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
 
 ---
 
