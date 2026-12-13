@@ -81,7 +81,7 @@ export default async function WalletQrPage({ params }: WalletQrPageProps) {
 
   return (
     <WalletQrView
-      key={initialActiveScan ? `claimed-${initialActiveScan.id}` : "issue"}
+      key={detail.card.id}
       detail={detail}
       initialActiveScan={initialActiveScan}
     />

@@ -62,6 +62,7 @@ export function CashierScannerView({
   const streamRef = useRef<MediaStream | null>(null);
   const mountedRef = useRef<boolean>(true);
   const claimingRef = useRef<boolean>(false);
+  const cameraSessionRef = useRef<number>(0);
 
   const [selectedOutletId, setSelectedOutletId] = useState<string>(() => {
     if (
@@ -92,6 +93,8 @@ export function CashierScannerView({
   }, []);
 
   const stopCamera = useCallback(() => {
+    cameraSessionRef.current += 1;
+
     if (controlsRef.current) {
       try {
         controlsRef.current.stop();
@@ -211,6 +214,8 @@ export function CashierScannerView({
     }
 
     stopCamera();
+    cameraSessionRef.current += 1;
+    const sessionId = cameraSessionRef.current;
     setClaimError(null);
     setBackupFieldError(undefined);
 
@@ -234,9 +239,13 @@ export function CashierScannerView({
         },
       });
 
-      if (!mountedRef.current) {
+      if (!mountedRef.current || cameraSessionRef.current !== sessionId) {
         for (const track of stream.getTracks()) {
-          track.stop();
+          try {
+            track.stop();
+          } catch {
+            // Abaikan error saat menutup track kamera.
+          }
         }
         return;
       }
@@ -252,8 +261,16 @@ export function CashierScannerView({
       }
 
       const { BrowserQRCodeReader } = await import("@zxing/browser");
-      if (!mountedRef.current) {
-        stopCamera();
+      if (!mountedRef.current || cameraSessionRef.current !== sessionId) {
+        for (const track of stream.getTracks()) {
+          try {
+            track.stop();
+          } catch {
+            // Abaikan error saat menutup track kamera.
+          }
+        }
+        streamRef.current = null;
+        videoElement.srcObject = null;
         return;
       }
 
@@ -264,7 +281,12 @@ export function CashierScannerView({
         stream,
         videoElement,
         (result) => {
-          if (!result || claimingRef.current || !mountedRef.current) {
+          if (
+            !result ||
+            claimingRef.current ||
+            !mountedRef.current ||
+            cameraSessionRef.current !== sessionId
+          ) {
             return;
           }
           const decodedText = result.getText().trim();
@@ -277,18 +299,30 @@ export function CashierScannerView({
         },
       );
 
-      if (!mountedRef.current) {
-        controls.stop();
-        stopCamera();
+      if (!mountedRef.current || cameraSessionRef.current !== sessionId) {
+        try {
+          controls.stop();
+        } catch {
+          // Abaikan error saat menghentikan kontrol ZXing.
+        }
+        for (const track of stream.getTracks()) {
+          try {
+            track.stop();
+          } catch {
+            // Abaikan error saat menutup track kamera.
+          }
+        }
+        streamRef.current = null;
+        videoElement.srcObject = null;
         return;
       }
 
       controlsRef.current = controls;
     } catch (error) {
-      stopCamera();
-      if (!mountedRef.current) {
+      if (!mountedRef.current || cameraSessionRef.current !== sessionId) {
         return;
       }
+      stopCamera();
 
       const errorName =
         error instanceof DOMException || error instanceof Error

@@ -135,6 +135,33 @@ export function WalletQrView({
   const mountedRef = useRef<boolean>(true);
   const expiryCheckedForRef = useRef<string | null>(null);
   const pollingInFlightRef = useRef<boolean>(false);
+  const initialLoadWasClaimedRef = useRef<boolean>(Boolean(initialActiveScan));
+  const scanStateRef = useRef<UiScanState>(scanState);
+
+  useEffect(() => {
+    scanStateRef.current = scanState;
+  }, [scanState]);
+
+  const [syncedActiveScanId, setSyncedActiveScanId] = useState<string | null>(
+    initialActiveScan?.id ?? null,
+  );
+
+  if (
+    initialActiveScan &&
+    initialActiveScan.id !== syncedActiveScanId &&
+    (scanState === "loading" || scanState === "error")
+  ) {
+    setSyncedActiveScanId(initialActiveScan.id);
+    setScanId(initialActiveScan.id);
+    setScanState("claimed");
+    setQrDataUrl(null);
+    setBackupCode(null);
+    setExpiresAt(initialActiveScan.expires_at);
+    setClaimUntil(initialActiveScan.claim_until);
+    setRemainingSeconds(computeRemainingSeconds(initialActiveScan.claim_until));
+    setIssueError(null);
+    setActionError(null);
+  }
 
   useEffect(() => {
     mountedRef.current = true;
@@ -225,9 +252,13 @@ export function WalletQrView({
     [router],
   );
 
-  // Terbitkan sesi awal saat mount (tanpa memanggil dua kali di Strict Mode).
+  // Terbitkan sesi awal saat mount (tanpa memanggil dua kali di Strict Mode atau sesudah committed).
   useEffect(() => {
-    if (isArchived || initialActiveScan) {
+    if (
+      isArchived ||
+      initialLoadWasClaimedRef.current ||
+      scanStateRef.current !== "loading"
+    ) {
       return;
     }
 
@@ -255,7 +286,7 @@ export function WalletQrView({
     return () => {
       effectActive = false;
     };
-  }, [applyIssuedResult, card.id, initialActiveScan, isArchived]);
+  }, [applyIssuedResult, card.id, isArchived]);
 
   const handleIssueNewQr = useCallback(async () => {
     if (isArchived) {
@@ -328,9 +359,13 @@ export function WalletQrView({
     }
   }, [router, scanId]);
 
-  // Langganan Realtime privat scan:<id>
+  const isScanLive = Boolean(
+    scanId && (scanState === "open" || scanState === "claimed"),
+  );
+
+  // Langganan Realtime privat scan:<id> (tetap tersambung saat transisi open -> claimed).
   useEffect(() => {
-    if (!scanId || (scanState !== "open" && scanState !== "claimed")) {
+    if (!isScanLive || !scanId) {
       return;
     }
 
@@ -390,7 +425,7 @@ export function WalletQrView({
         void supabase.removeChannel(channel);
       }
     };
-  }, [refreshScanStatus, scanId, scanState]);
+  }, [isScanLive, refreshScanStatus, scanId]);
 
   // Polling adaptif: 3 detik saat Realtime terputus, 10 detik saat tersambung, serta saat tab aktif kembali.
   useEffect(() => {
@@ -616,14 +651,11 @@ export function WalletQrView({
         ) : null}
 
         {scanState === "claimed" ? (
-          <section
-            aria-live="polite"
-            className="flex flex-col items-center gap-4 rounded-[20px] border border-[var(--divider)] bg-[var(--surface)] p-6 text-center"
-          >
+          <section className="flex flex-col items-center gap-4 rounded-[20px] border border-[var(--divider)] bg-[var(--surface)] p-6 text-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-[16px] bg-[var(--canvas)] text-[var(--primary)]">
               <StorefrontIcon size={28} weight="regular" aria-hidden="true" />
             </div>
-            <div className="flex flex-col gap-1.5">
+            <div aria-live="polite" className="flex flex-col gap-1.5">
               <h2 className="type-section-title text-[var(--text)]">
                 Kasir sedang memeriksa struk
               </h2>
