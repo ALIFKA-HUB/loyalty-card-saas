@@ -1311,4 +1311,199 @@ describe("T5.1 one-time QR scan sessions, concurrent claim race, TTL expiry, and
       true,
     );
   });
+
+  it("T6.1 redeem consent: guest denied 403, REWARD_CHANGED & INSUFFICIENT_BALANCE 409, snapshotted cost, switching purpose cancels old QR, and earn cannot debit", async () => {
+    if (!server) throw new Error("Server uji belum siap");
+
+    // Buat hadiah khusus uji T6.1 agar perubahan versi tidak mengganggu skenario T5.1 di atas
+    const { data: redeemReward, error: rrErr } = await service
+      .from("rewards")
+      .insert({
+        program_id: programAId,
+        name: `Hadiah Uji T61 ${runId}`,
+        kind: "product",
+        cost: 10,
+        discount_idr: null,
+        active: true,
+      })
+      .select("id, cost, version")
+      .single();
+    expect(rrErr).toBeNull();
+    expect(redeemReward).toBeTruthy();
+    if (!redeemReward) throw new Error("Gagal membuat hadiah T6.1.");
+
+    const guest = await createAnonymousCookieSession();
+    trackedSessions.push(guest);
+    trackedUserIds.add(guest.userId);
+    const guestCard = await joinCard(guest, merchantASlug, 12);
+
+    // 1. Tamu ditolak membuat QR penukaran dengan 403 VERIFICATION_REQUIRED
+    const guestRedeemRes = await fetch(`${server.url}/api/v1/scan-sessions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: TEST_ORIGIN,
+        Cookie: guest.cookieHeader,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      body: JSON.stringify({
+        membership_id: guestCard,
+        purpose: "redeem",
+        reward_id: redeemReward.id,
+        reward_version: redeemReward.version,
+      }),
+    });
+    expect(guestRedeemRes.status).toBe(403);
+    expect(((await guestRedeemRes.json()) as ApiError).error.code).toBe(
+      "VERIFICATION_REQUIRED",
+    );
+
+    const member = await createVerifiedOtpCookieSession(`t61-member-${runId}`);
+    trackedSessions.push(member);
+    trackedUserIds.add(member.userId);
+    const memberCard = await joinCard(member, merchantASlug, 12);
+
+    // 2. QR earn menolak reward_id / tidak bisa membawa perintah debit hadiah
+    const earnWithRewardRes = await fetch(`${server.url}/api/v1/scan-sessions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: TEST_ORIGIN,
+        Cookie: member.cookieHeader,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      body: JSON.stringify({
+        membership_id: memberCard,
+        purpose: "earn",
+        reward_id: redeemReward.id,
+        reward_version: redeemReward.version,
+      }),
+    });
+    expect(earnWithRewardRes.status).toBe(400);
+
+    // 3. Terbitkan QR earn terbuka, lalu beralih ke redeem harus membatalkan QR earn lama & menyimpan snapshot biaya
+    const openEarnRes = await issueEarnScan(member, memberCard);
+    expect(openEarnRes.status).toBe(201);
+    const openEarnId = (
+      (await openEarnRes.json()) as ApiSuccess<IssuedScanData>
+    ).data.id;
+
+    // Versi hadiah usang ditolak 409 REWARD_CHANGED
+    const staleVersionRes = await fetch(`${server.url}/api/v1/scan-sessions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: TEST_ORIGIN,
+        Cookie: member.cookieHeader,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      body: JSON.stringify({
+        membership_id: memberCard,
+        purpose: "redeem",
+        reward_id: redeemReward.id,
+        reward_version: redeemReward.version + 99,
+      }),
+    });
+    expect(staleVersionRes.status).toBe(409);
+    expect(((await staleVersionRes.json()) as ApiError).error.code).toBe(
+      "REWARD_CHANGED",
+    );
+
+    // Penerbitan redeem valid (saldo 12 >= biaya 10)
+    const redeemIssueRes = await fetch(`${server.url}/api/v1/scan-sessions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: TEST_ORIGIN,
+        Cookie: member.cookieHeader,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      body: JSON.stringify({
+        membership_id: memberCard,
+        purpose: "redeem",
+        reward_id: redeemReward.id,
+        reward_version: redeemReward.version,
+      }),
+    });
+    expect(redeemIssueRes.status).toBe(201);
+    const redeemIssued = (
+      (await redeemIssueRes.json()) as ApiSuccess<IssuedScanData>
+    ).data;
+    expect(redeemIssued.purpose).toBe("redeem");
+    expect(redeemIssued.cost).toBe(10);
+
+    // QR earn sebelumnya otomatis dibatalkan saat beralih jenis
+    const { data: oldEarnRow } = await untyped
+      .from("scan_sessions")
+      .select("state")
+      .eq("id", openEarnId)
+      .single();
+    expect(oldEarnRow?.state).toBe("cancelled");
+
+    // Biaya snapshotted tersimpan di scan_sessions
+    const { data: redeemRow } = await untyped
+      .from("scan_sessions")
+      .select("purpose, cost, reward_id, reward_version")
+      .eq("id", redeemIssued.id)
+      .single();
+    expect(redeemRow).toMatchObject({
+      purpose: "redeem",
+      cost: 10,
+      reward_id: redeemReward.id,
+      reward_version: redeemReward.version,
+    });
+
+    // Beralih kembali ke earn membatalkan QR redeem terbuka tanpa mengubah saldo 12
+    const switchBackEarnRes = await issueEarnScan(member, memberCard);
+    expect(switchBackEarnRes.status).toBe(201);
+
+    const { data: oldRedeemRow } = await untyped
+      .from("scan_sessions")
+      .select("state")
+      .eq("id", redeemIssued.id)
+      .single();
+    expect(oldRedeemRow?.state).toBe("cancelled");
+
+    const { data: balRow } = await service
+      .from("memberships")
+      .select("balance")
+      .eq("id", memberCard)
+      .single();
+    expect(balRow?.balance).toBe(12);
+
+    // Hadiah lebih mahal dari saldo -> 409 INSUFFICIENT_BALANCE
+    const { data: costlyReward } = await service
+      .from("rewards")
+      .insert({
+        program_id: programAId,
+        name: `Hadiah Mahal ${runId}`,
+        kind: "product",
+        cost: 25,
+        discount_idr: null,
+        active: true,
+      })
+      .select("id, version")
+      .single();
+    expect(costlyReward).toBeTruthy();
+
+    const insuffRes = await fetch(`${server.url}/api/v1/scan-sessions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: TEST_ORIGIN,
+        Cookie: member.cookieHeader,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      body: JSON.stringify({
+        membership_id: memberCard,
+        purpose: "redeem",
+        reward_id: costlyReward!.id,
+        reward_version: costlyReward!.version,
+      }),
+    });
+    expect(insuffRes.status).toBe(409);
+    expect(((await insuffRes.json()) as ApiError).error.code).toBe(
+      "INSUFFICIENT_BALANCE",
+    );
+  });
 });
