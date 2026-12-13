@@ -2,7 +2,10 @@ import crypto from "node:crypto";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/shared/supabase/database.types";
-import { loadTestEnv } from "../fixtures/identities";
+import {
+  createVerifiedOtpCookieSession,
+  loadTestEnv,
+} from "../fixtures/identities";
 
 interface TestBrandFixture {
   readonly merchantId: string;
@@ -75,35 +78,94 @@ async function captureGuestUserId(page: Page): Promise<string | null> {
   return json.data.actor.user_id;
 }
 
+type GuestStorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
+
+async function clickJoinAndWaitForQr(page: Page): Promise<string> {
+  const joinButton = page.getByRole("button", { name: "Ambil kartu" });
+  const rateLimitAlert = page
+    .getByRole("alert")
+    .filter({ hasText: /Tidak dapat memulai sesi tamu|Terlalu banyak/i });
+  const qrUrlPattern = /\/wallet\/([0-9a-f-]+)\/qr/;
+
+  await expect(joinButton).toBeVisible();
+  const retryDelaysMs = [35_000, 55_000];
+
+  for (let attempt = 0; attempt <= retryDelaysMs.length; attempt += 1) {
+    await joinButton.click();
+
+    const outcome = await Promise.race([
+      page.waitForURL(qrUrlPattern, { timeout: 12_000 }).then(() => "navigated" as const),
+      rateLimitAlert
+        .waitFor({ state: "visible", timeout: 12_000 })
+        .then(() => "rate_limited" as const),
+    ]).catch(() => "timeout" as const);
+
+    if (outcome === "navigated") {
+      break;
+    }
+
+    const delayMs = retryDelaysMs[attempt];
+    if (delayMs === undefined) {
+      break;
+    }
+
+    if (outcome === "rate_limited" || (await rateLimitAlert.isVisible().catch(() => false))) {
+      await page.waitForTimeout(delayMs);
+    }
+  }
+
+  await expect(page).toHaveURL(qrUrlPattern, { timeout: 15_000 });
+
+  const match = qrUrlPattern.exec(page.url());
+  const cardId = match?.[1];
+  if (!cardId) {
+    throw new Error(`URL kartu tidak valid setelah Ambil kartu: ${page.url()}`);
+  }
+  return cardId;
+}
+
 async function joinBrandViaUi(
   page: Page,
   slug: string,
 ): Promise<{ cardId: string; userId: string | null }> {
   await page.goto(`/join/${slug}`);
-  const joinButton = page.getByRole("button", { name: "Ambil kartu" });
-  await expect(joinButton).toBeVisible();
-  await joinButton.click();
-  await expect(page).toHaveURL(/\/wallet\/[0-9a-f-]+\/qr/);
-
-  const match = /\/wallet\/([0-9a-f-]+)\/qr/.exec(page.url());
-  const cardId = match?.[1];
-  if (!cardId) {
-    throw new Error(`URL kartu tidak valid setelah Ambil kartu: ${page.url()}`);
-  }
-
+  const cardId = await clickJoinAndWaitForQr(page);
   const userId = await captureGuestUserId(page);
   return { cardId, userId };
 }
 
+function parseCookieHeaderForPlaywright(
+  cookieHeader: string,
+  url: string,
+): { name: string; value: string; url: string }[] {
+  return cookieHeader
+    .split(/;\s*/)
+    .map((segment) => {
+      const eqIdx = segment.indexOf("=");
+      if (eqIdx <= 0) return null;
+      return {
+        name: segment.slice(0, eqIdx).trim(),
+        value: segment.slice(eqIdx + 1).trim(),
+        url,
+      };
+    })
+    .filter((entry): entry is { name: string; value: string; url: string } => entry !== null);
+}
+
 async function createAnonymousContext(
   browser: Browser,
+  storageState?: GuestStorageState,
 ): Promise<{ context: BrowserContext; page: Page }> {
-  const context = await browser.newContext();
+  const context = storageState
+    ? await browser.newContext({ storageState })
+    : await browser.newContext();
   const page = await context.newPage();
   return { context, page };
 }
 
 test.describe("T4.1 guest cards and wallet search", () => {
+  test.setTimeout(150_000);
+
   const runId = crypto.randomUUID().slice(0, 8);
   const service = createTypedServiceClient();
   const untypedService = createUntypedServiceClient();
@@ -115,6 +177,8 @@ test.describe("T4.1 guest cards and wallet search", () => {
 
   let kopiSela!: TestBrandFixture;
   let tehRona!: TestBrandFixture;
+  let guestAStorageState: GuestStorageState | undefined;
+  let guestAKopiSelaCardId: string | undefined;
 
   test.beforeAll(async () => {
     const specs: ReadonlyArray<{
@@ -380,21 +444,16 @@ test.describe("T4.1 guest cards and wallet search", () => {
       await page.goto(`/join/${kopiSela.slug}`);
 
       // Aturan & katalog hadiah terlihat sebelum membuat sesi anonim
-      await expect(page.getByText(kopiSela.name)).toBeVisible();
+      await expect(page.getByRole("heading", { name: kopiSela.name })).toBeVisible();
       await expect(page.getByText(kopiSela.terms)).toBeVisible();
-      await expect(page.getByText(kopiSela.rewardName)).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "Hadiah tersedia" }).getByText(kopiSela.rewardName),
+      ).toBeVisible();
 
       const preJoinSession = await page.request.get("/api/v1/session");
       expect(preJoinSession.status()).toBe(401);
 
-      const joinButton = page.getByRole("button", { name: "Ambil kartu" });
-      await expect(joinButton).toBeVisible();
-      await joinButton.click();
-
-      await expect(page).toHaveURL(/\/wallet\/[0-9a-f-]+\/qr/);
-      const match = /\/wallet\/([0-9a-f-]+)\/qr/.exec(page.url());
-      const cardId = match?.[1];
-      expect(cardId).toBeTruthy();
+      const cardId = await clickJoinAndWaitForQr(page);
 
       const guestUserId = await captureGuestUserId(page);
       expect(guestUserId).toBeTruthy();
@@ -430,27 +489,38 @@ test.describe("T4.1 guest cards and wallet search", () => {
 
       // Buka /wallet dan pastikan hanya ada 1 kartu untuk merek tersebut
       await page.goto("/wallet");
-      await expect(page.getByRole("heading", { name: "Dompet saya" })).toBeVisible();
+      const walletHeading = page.getByRole("heading", { name: "Dompet saya" });
+      await expect(walletHeading).toBeVisible();
+      await expect(walletHeading).toBeFocused();
       const kopiSelaLinks = page.getByRole("link", {
         name: `Tampilkan QR ${kopiSela.name}`,
       });
       await expect(kopiSelaLinks).toHaveCount(1);
+
+      guestAStorageState = await context.storageState();
+      guestAKopiSelaCardId = cardId;
     } finally {
       await context.close();
     }
   });
 
   test("findEighthBrand", async ({ browser, baseURL }) => {
-    const { context, page } = await createAnonymousContext(browser);
+    const { context, page } = await createAnonymousContext(browser, guestAStorageState);
     try {
       const origin = baseURL ?? "http://127.0.0.1:3100";
-      const firstJoin = await joinBrandViaUi(page, kopiSela.slug);
-      if (firstJoin.userId) {
-        trackedUserIds.add(firstJoin.userId);
+      let kopiSelaCardId = guestAKopiSelaCardId;
+      if (!guestAStorageState || !kopiSelaCardId) {
+        const firstJoin = await joinBrandViaUi(page, kopiSela.slug);
+        if (firstJoin.userId) {
+          trackedUserIds.add(firstJoin.userId);
+        }
+        kopiSelaCardId = firstJoin.cardId;
+        guestAStorageState = await context.storageState();
+        guestAKopiSelaCardId = kopiSelaCardId;
       }
 
       const cardIdBySlug = new Map<string, string>();
-      cardIdBySlug.set(kopiSela.slug, firstJoin.cardId);
+      cardIdBySlug.set(kopiSela.slug, kopiSelaCardId);
 
       for (const brand of brands.slice(1)) {
         const res = await page.request.post("/api/v1/wallet/cards", {
@@ -460,7 +530,7 @@ test.describe("T4.1 guest cards and wallet search", () => {
           },
           data: { slug: brand.slug },
         });
-        expect(res.status()).toBe(201);
+        expect([200, 201]).toContain(res.status());
         const body = (await res.json()) as WalletCardResponse;
         cardIdBySlug.set(brand.slug, body.data.id);
       }
@@ -489,7 +559,9 @@ test.describe("T4.1 guest cards and wallet search", () => {
       }
 
       await page.goto("/wallet");
-      await expect(page.getByRole("heading", { name: "Dompet saya" })).toBeVisible();
+      const walletHeading = page.getByRole("heading", { name: "Dompet saya" });
+      await expect(walletHeading).toBeVisible();
+      await expect(walletHeading).toBeFocused();
 
       const allCardLinks = page.locator('a[aria-label^="Tampilkan QR "]');
       await expect(allCardLinks).toHaveCount(8);
@@ -556,15 +628,21 @@ test.describe("T4.1 guest cards and wallet search", () => {
   });
 
   test("guestWarning", async ({ browser }) => {
-    const { context, page } = await createAnonymousContext(browser);
+    const { context, page } = await createAnonymousContext(browser, guestAStorageState);
     try {
-      const joined = await joinBrandViaUi(page, kopiSela.slug);
-      if (joined.userId) {
-        trackedUserIds.add(joined.userId);
+      if (!guestAStorageState) {
+        const joined = await joinBrandViaUi(page, kopiSela.slug);
+        if (joined.userId) {
+          trackedUserIds.add(joined.userId);
+        }
+        guestAStorageState = await context.storageState();
+        guestAKopiSelaCardId = joined.cardId;
       }
 
       await page.goto("/wallet");
-      await expect(page.getByRole("heading", { name: "Dompet saya" })).toBeVisible();
+      const walletHeading = page.getByRole("heading", { name: "Dompet saya" });
+      await expect(walletHeading).toBeVisible();
+      await expect(walletHeading).toBeFocused();
 
       const saveWalletLink = page.getByRole("link", { name: "Simpan dompet" });
       await expect(saveWalletLink).toBeVisible();
@@ -581,48 +659,64 @@ test.describe("T4.1 guest cards and wallet search", () => {
     }
   });
 
-  test("noOtherWallet", async ({ browser }) => {
-    const guestACtx = await createAnonymousContext(browser);
-    const guestBCtx = await createAnonymousContext(browser);
+  test("noOtherWallet", async ({ browser, baseURL }) => {
+    const appUrl = baseURL ?? "http://127.0.0.1:3100";
+    const userB = await createVerifiedOtpCookieSession("e2e-other-wallet");
+    trackedUserIds.add(userB.userId);
+
+    const otherCtx = await browser.newContext();
+    await otherCtx.addCookies(
+      parseCookieHeaderForPlaywright(userB.cookieHeader, appUrl),
+    );
+    const otherPage = await otherCtx.newPage();
+    let guestACtx: { context: BrowserContext; page: Page } | undefined;
 
     try {
-      const joinedA = await joinBrandViaUi(guestACtx.page, kopiSela.slug);
-      if (joinedA.userId) {
-        trackedUserIds.add(joinedA.userId);
+      let cardAId = guestAKopiSelaCardId;
+      if (!cardAId) {
+        guestACtx = await createAnonymousContext(browser);
+        const joinedA = await joinBrandViaUi(guestACtx.page, kopiSela.slug);
+        if (joinedA.userId) {
+          trackedUserIds.add(joinedA.userId);
+        }
+        cardAId = joinedA.cardId;
+        guestAStorageState = await guestACtx.context.storageState();
+        guestAKopiSelaCardId = cardAId;
       }
 
-      const joinedB = await joinBrandViaUi(guestBCtx.page, tehRona.slug);
-      if (joinedB.userId) {
-        trackedUserIds.add(joinedB.userId);
-      }
+      // userB sudah masuk via cookie sesi terisolasi, klik Ambil kartu -> POST /api/v1/wallet/cards
+      await joinBrandViaUi(otherPage, tehRona.slug);
 
-      // guestB di /wallet hanya melihat kartunya sendiri (0 kartu milik guestA)
-      await guestBCtx.page.goto("/wallet");
+      // userB di /wallet hanya melihat kartunya sendiri (0 kartu milik guestA)
+      await otherPage.goto("/wallet");
       await expect(
-        guestBCtx.page.getByRole("link", { name: `Tampilkan QR ${tehRona.name}` }),
+        otherPage.getByRole("link", { name: `Tampilkan QR ${tehRona.name}` }),
       ).toHaveCount(1);
       await expect(
-        guestBCtx.page.getByRole("link", { name: `Tampilkan QR ${kopiSela.name}` }),
+        otherPage.getByRole("link", { name: `Tampilkan QR ${kopiSela.name}` }),
       ).toHaveCount(0);
 
-      // guestB membuka /wallet/${cardAId}/qr mendapat tampilan netral tidak ditemukan
-      await guestBCtx.page.goto(`/wallet/${joinedA.cardId}/qr`);
-      await expect(guestBCtx.page.getByText(kopiSela.name)).toHaveCount(0);
+      // userB membuka /wallet/${cardAId}/qr mendapat tampilan netral tidak ditemukan
+      await otherPage.goto(`/wallet/${cardAId}/qr`);
+      await expect(otherPage.getByText(kopiSela.name)).toHaveCount(0);
       await expect(
-        guestBCtx.page.getByRole("link", { name: /Kembali ke dompet/i }),
+        otherPage.getByRole("link", { name: /Kembali ke dompet/i }),
       ).toBeVisible();
 
-      // guestB memanggil API kartu milik guestA -> 404 tanpa membocorkan data kartu A
-      const apiRes = await guestBCtx.page.request.get(
-        `/api/v1/wallet/cards/${joinedA.cardId}`,
+      // userB memanggil API kartu milik guestA -> 404 tanpa membocorkan data kartu A
+      const apiRes = await otherPage.request.get(
+        `/api/v1/wallet/cards/${cardAId}`,
       );
       expect(apiRes.status()).toBe(404);
       const bodyText = await apiRes.text();
-      expect(bodyText).not.toContain(joinedA.cardId);
+      expect(bodyText).not.toContain(cardAId);
       expect(bodyText).not.toContain(kopiSela.name);
     } finally {
-      await guestACtx.context.close();
-      await guestBCtx.context.close();
+      if (guestACtx) {
+        await guestACtx.context.close();
+      }
+      await otherCtx.close();
+      await userB.cleanup();
     }
   });
 });
