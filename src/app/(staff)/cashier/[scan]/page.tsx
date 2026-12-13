@@ -1,12 +1,9 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { CashierCheckoutView } from "@/features/checkout/cashier-checkout-view";
 import { getClaimedScanForCashier } from "@/features/checkout/scan";
 import type { Actor, StaffAssignment } from "@/features/identity/session";
 import type { CashierClaimedScanDetail } from "@/shared/client/checkout-types";
-import { formatDateTimeId } from "@/shared/client/format";
-import {
-  formatRuleSummary,
-  unitLabelForMode,
-} from "@/shared/client/program-types";
 import { AppHttpError } from "@/shared/server/http";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
 import { Action } from "@/shared/ui/action";
@@ -117,84 +114,11 @@ export default async function CashierClaimedScanPage({
     );
   }
 
-  const unitLabel = unitLabelForMode(claimed.mode);
+  if (claimed.state === "committed") {
+    redirect(
+      `/cashier/${encodeURIComponent(scan)}/done?outlet=${encodeURIComponent(claimed.outlet_id)}`,
+    );
+  }
 
-  return (
-    <div className="mx-auto flex w-full max-w-[560px] flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <p className="type-caption text-[var(--secondary)]">
-          {claimed.outlet_name}
-        </p>
-        <h1 tabIndex={-1} className="type-screen-title text-[var(--text)]">
-          {claimed.merchant_name}
-        </h1>
-      </header>
-
-      <section className="flex flex-col gap-4 rounded-[20px] border border-[var(--divider)] bg-[var(--surface)] p-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="text-[16px] leading-[24px] font-semibold text-[var(--text)]">
-            {claimed.purpose === "redeem" && claimed.reward
-              ? `Tukar ${claimed.reward.name}`
-              : claimed.mode === "points"
-                ? "Catat perolehan poin"
-                : "Catat perolehan stamp"}
-          </span>
-          <span className="type-caption rounded-full border border-[var(--divider)] bg-[var(--canvas)] px-3 py-1 font-semibold text-[var(--text)]">
-            {claimed.state === "committed" ? "Selesai" : "Sesi diklaim"}
-          </span>
-        </div>
-
-        <dl className="grid grid-cols-1 gap-3 border-t border-[var(--divider)] pt-4 sm:grid-cols-2">
-          <div>
-            <dt className="type-caption text-[var(--secondary)]">
-              Saldo pelanggan saat ini
-            </dt>
-            <dd className="text-[20px] leading-[28px] font-bold tabular-nums text-[var(--text)]">
-              {claimed.balance} {unitLabel}
-            </dd>
-          </div>
-          <div>
-            <dt className="type-caption text-[var(--secondary)]">
-              Aturan program
-            </dt>
-            <dd className="text-[15px] leading-[22px] font-semibold text-[var(--text)]">
-              {formatRuleSummary(claimed.mode, claimed.step_idr)}
-            </dd>
-          </div>
-          {claimed.reward ? (
-            <div>
-              <dt className="type-caption text-[var(--secondary)]">
-                Biaya hadiah
-              </dt>
-              <dd className="text-[15px] leading-[22px] font-semibold tabular-nums text-[var(--text)]">
-                {claimed.reward.cost} {unitLabel}
-              </dd>
-            </div>
-          ) : null}
-          <div>
-            <dt className="type-caption text-[var(--secondary)]">
-              Batas waktu klaim
-            </dt>
-            <dd className="text-[15px] leading-[22px] font-semibold tabular-nums text-[var(--text)]">
-              {formatDateTimeId(claimed.claim_until)}
-            </dd>
-          </div>
-        </dl>
-
-        <p className="type-caption text-[var(--secondary)]">
-          QR pelanggan telah dikunci untuk kasir ini. Pencatatan struk transaksi
-          tersedia pada tahap berikutnya.
-        </p>
-
-        <Action asChild variant="secondary" fullWidth>
-          <Link
-            href={`/cashier?outlet=${encodeURIComponent(claimed.outlet_id)}`}
-            prefetch={false}
-          >
-            Kembali ke pemindai
-          </Link>
-        </Action>
-      </section>
-    </div>
-  );
+  return <CashierCheckoutView claimed={claimed} />;
 }

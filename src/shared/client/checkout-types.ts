@@ -50,12 +50,40 @@ export interface ActiveCardScan {
   claim_until: string;
 }
 
+export type TransactionKind = "sale" | "claim" | "reversal";
+
+export interface TransactionResult {
+  transaction_id: string;
+  kind: TransactionKind;
+  state: "committed";
+  earned: number;
+  spent: number;
+  balance_before: number;
+  balance_after: number;
+  occurred_at: string;
+  outlet_name: string;
+  reward_name: string | null;
+}
+
+export interface TransactionDetail extends TransactionResult {
+  receipt: string | null;
+  business_date: string;
+  reversed: boolean;
+  snapshot: Record<string, unknown>;
+}
+
+export type TransactionPurchaseInput =
+  | { eligible_receipt: true }
+  | { eligible_items: number }
+  | { eligible_idr: number }
+  | null;
+
 export interface ScanStatus {
   id: string;
   state: ScanState;
   expires_at: string;
   claim_until: string | null;
-  result: unknown | null;
+  result: TransactionResult | null;
 }
 
 export interface CancelledScan {
