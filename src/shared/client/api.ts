@@ -1,0 +1,167 @@
+export interface ApiErrorPayload {
+  code: string;
+  message: string;
+  retryable: boolean;
+  fields?: Record<string, string>;
+}
+
+export type ApiResult<T> =
+  | {
+      ok: true;
+      status: number;
+      data: T;
+      nextCursor?: string | null;
+      requestId?: string;
+    }
+  | {
+      ok: false;
+      status: number;
+      code: string;
+      message: string;
+      retryable: boolean;
+      fields?: Record<string, string>;
+      requestId?: string;
+    };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readErrorMessage(raw: unknown, fallback: string): ApiErrorPayload {
+  if (!isRecord(raw) || !isRecord(raw.error)) {
+    return {
+      code: "INTERNAL_ERROR",
+      message: fallback,
+      retryable: true,
+    };
+  }
+
+  const errObj = raw.error;
+  const code =
+    typeof errObj.code === "string" ? errObj.code : "INTERNAL_ERROR";
+  const message =
+    typeof errObj.message === "string" && errObj.message.trim().length > 0
+      ? errObj.message
+      : fallback;
+  const retryable =
+    typeof errObj.retryable === "boolean" ? errObj.retryable : false;
+
+  let fields: Record<string, string> | undefined;
+  if (isRecord(errObj.fields)) {
+    const parsedFields: Record<string, string> = {};
+    for (const [key, value] of Object.entries(errObj.fields)) {
+      if (typeof value === "string" && value.trim().length > 0) {
+        parsedFields[key] = value;
+      }
+    }
+    if (Object.keys(parsedFields).length > 0) {
+      fields = parsedFields;
+    }
+  }
+
+  return { code, message, retryable, fields };
+}
+
+export function createIdempotencyKey(): string {
+  return crypto.randomUUID();
+}
+
+export async function requestJson<T>(
+  url: string,
+  options: {
+    method?: "GET" | "POST" | "PATCH";
+    body?: unknown;
+    idempotencyKey?: string;
+    signal?: AbortSignal;
+  } = {},
+): Promise<ApiResult<T>> {
+  const method = options.method ?? "GET";
+  const headers = new Headers();
+  headers.set("Accept", "application/json");
+
+  if (options.body !== undefined) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (options.idempotencyKey) {
+    headers.set("Idempotency-Key", options.idempotencyKey);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method,
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: options.signal,
+    });
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      code: "STATUS_UNKNOWN",
+      message:
+        "Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.",
+      retryable: true,
+    };
+  }
+
+  let parsedBody: unknown = null;
+  try {
+    parsedBody = await response.json();
+  } catch {
+    parsedBody = null;
+  }
+
+  const requestId =
+    isRecord(parsedBody) && typeof parsedBody.request_id === "string"
+      ? parsedBody.request_id
+      : undefined;
+
+  if (!response.ok) {
+    const fallbackMessage =
+      response.status === 401
+        ? "Sesi Anda telah berakhir. Silakan masuk kembali."
+        : response.status === 403
+          ? "Anda tidak memiliki izin untuk tindakan ini."
+          : response.status === 429
+            ? "Terlalu banyak percobaan. Tunggu beberapa saat sebelum mencoba lagi."
+            : "Permintaan gagal diproses. Periksa kembali isian Anda lalu coba lagi.";
+
+    const mapped = readErrorMessage(parsedBody, fallbackMessage);
+    return {
+      ok: false,
+      status: response.status,
+      code: mapped.code,
+      message: mapped.message,
+      retryable: mapped.retryable,
+      fields: mapped.fields,
+      requestId,
+    };
+  }
+
+  if (!isRecord(parsedBody) || !("data" in parsedBody)) {
+    return {
+      ok: false,
+      status: response.status,
+      code: "INTERNAL_ERROR",
+      message: "Respons server tidak lengkap. Muat ulang halaman lalu coba lagi.",
+      retryable: true,
+      requestId,
+    };
+  }
+
+  const nextCursor =
+    typeof parsedBody.next_cursor === "string" || parsedBody.next_cursor === null
+      ? parsedBody.next_cursor
+      : undefined;
+
+  return {
+    ok: true,
+    status: response.status,
+    data: parsedBody.data as T,
+    nextCursor,
+    requestId,
+  };
+}
