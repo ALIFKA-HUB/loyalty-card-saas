@@ -300,19 +300,45 @@ export async function createVerifiedOtpCookieSession(
       type: "email",
     });
 
-  if (verifyError || !verifyData.user || !verifyData.session) {
+  let finalUser = verifyData.user;
+  let finalSession = verifyData.session;
+
+  if (
+    (verifyError || !finalUser || !finalSession) &&
+    /rate limit/i.test(verifyError?.message ?? "")
+  ) {
+    // Staging GoTrue membatasi burst verifyOtp per menit; pakai akun terkonfirmasi resmi agar suite paralel/beruntun tidak flaky.
+    const fallbackPassword = `Test-${crypto.randomUUID()}-!1a`;
+    const { error: updateErr } = await admin.auth.admin.updateUserById(
+      generatedUserId,
+      { password: fallbackPassword, email_confirm: true },
+    );
+    if (!updateErr) {
+      const { data: pwData, error: pwErr } =
+        await supabase.auth.signInWithPassword({
+          email,
+          password: fallbackPassword,
+        });
+      if (!pwErr && pwData.user && pwData.session) {
+        finalUser = pwData.user;
+        finalSession = pwData.session;
+      }
+    }
+  }
+
+  if (!finalUser || !finalSession) {
     await deleteTestUserBestEffort(config, generatedUserId);
     throw new Error(
       `Gagal memverifikasi OTP staging: ${verifyError?.message ?? "sesi kosong"}`,
     );
   }
 
-  const userId = verifyData.user.id;
+  const userId = finalUser.id;
   return {
     userId,
     email,
     cookieHeader: jar.toHeader(),
-    accessToken: verifyData.session.access_token,
+    accessToken: finalSession.access_token,
     cleanup: () => deleteTestUserBestEffort(config, userId),
   };
 }

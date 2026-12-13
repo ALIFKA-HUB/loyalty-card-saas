@@ -106,7 +106,6 @@ test.describe("T6.1 reward catalog C5 and redemption consent C6", () => {
   let merchantSlug = "";
   let reward5Id = "";
   let reward10Id = "";
-  let reward15Id = "";
 
   test.beforeAll(async () => {
     merchantSlug = `kopi-t61-${runId}`;
@@ -191,7 +190,6 @@ test.describe("T6.1 reward catalog C5 and redemption consent C6", () => {
     for (const r of rewards) {
       if (r.cost === 5) reward5Id = r.id;
       if (r.cost === 10) reward10Id = r.id;
-      if (r.cost === 15) reward15Id = r.id;
     }
   });
 

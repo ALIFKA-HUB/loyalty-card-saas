@@ -1315,11 +1315,14 @@ describe("T5.1 one-time QR scan sessions, concurrent claim race, TTL expiry, and
   it("T6.1 redeem consent: guest denied 403, REWARD_CHANGED & INSUFFICIENT_BALANCE 409, snapshotted cost, switching purpose cancels old QR, and earn cannot debit", async () => {
     if (!server) throw new Error("Server uji belum siap");
 
+    const targetProgramId = createdProgramIds[0];
+    if (!targetProgramId) throw new Error("Program A belum tersedia.");
+
     // Buat hadiah khusus uji T6.1 agar perubahan versi tidak mengganggu skenario T5.1 di atas
     const { data: redeemReward, error: rrErr } = await service
       .from("rewards")
       .insert({
-        program_id: programAId,
+        program_id: targetProgramId,
         name: `Hadiah Uji T61 ${runId}`,
         kind: "product",
         cost: 10,
@@ -1332,7 +1335,7 @@ describe("T5.1 one-time QR scan sessions, concurrent claim race, TTL expiry, and
     expect(redeemReward).toBeTruthy();
     if (!redeemReward) throw new Error("Gagal membuat hadiah T6.1.");
 
-    const guest = await createAnonymousCookieSession();
+    const guest = await createGuestCookieSession();
     trackedSessions.push(guest);
     trackedUserIds.add(guest.userId);
     const guestCard = await joinCard(guest, merchantASlug, 12);
@@ -1475,7 +1478,7 @@ describe("T5.1 one-time QR scan sessions, concurrent claim race, TTL expiry, and
     const { data: costlyReward } = await service
       .from("rewards")
       .insert({
-        program_id: programAId,
+        program_id: targetProgramId,
         name: `Hadiah Mahal ${runId}`,
         kind: "product",
         cost: 25,
