@@ -121,6 +121,7 @@ export default function HomePage() {
                 </div>
 
                 <div
+                  role="img"
                   aria-label="9 dari 10 stamp terkumpul"
                   className="mx-auto grid w-full max-w-[300px] grid-cols-5 justify-items-center gap-y-2 sm:max-w-[340px] sm:gap-y-2.5"
                 >
@@ -152,6 +153,7 @@ export default function HomePage() {
               </article>
 
               <div
+                role="group"
                 aria-label="Tepi kartu Teh Rona"
                 className="-mt-3 flex min-h-[60px] items-center justify-between rounded-b-[20px] border-t border-[#FFFCF4]/15 bg-[#5E2D24] px-5 pt-4 pb-3 text-[#FFFCF4]"
               >
