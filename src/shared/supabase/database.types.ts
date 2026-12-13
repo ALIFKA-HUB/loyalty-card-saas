@@ -327,6 +327,105 @@ export type Database = {
         }
         Relationships: []
       }
+      programs: {
+        Row: {
+          brand: NonNullable<Json>
+          created_at: string
+          id: string
+          locked_at: string | null
+          merchant_id: string
+          mode: string
+          published_at: string | null
+          step_idr: number | null
+          terms: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          brand?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          locked_at?: string | null
+          merchant_id: string
+          mode: string
+          published_at?: string | null
+          step_idr?: number | null
+          terms: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          brand?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          locked_at?: string | null
+          merchant_id?: string
+          mode?: string
+          published_at?: string | null
+          step_idr?: number | null
+          terms?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "programs_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: true
+            referencedRelation: "merchants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rewards: {
+        Row: {
+          active: boolean
+          cost: number
+          created_at: string
+          discount_idr: number | null
+          id: string
+          kind: string
+          name: string
+          program_id: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          cost: number
+          created_at?: string
+          discount_idr?: number | null
+          id?: string
+          kind: string
+          name: string
+          program_id: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          active?: boolean
+          cost?: number
+          created_at?: string
+          discount_idr?: number | null
+          id?: string
+          kind?: string
+          name?: string
+          program_id?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rewards_program_id_fkey"
+            columns: ["program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff: {
         Row: {
           active: boolean
@@ -468,6 +567,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      _build_program_detail: { Args: { p_program_id: string }; Returns: Json }
       _idempotency_lookup: {
         Args: {
           p_action: string
@@ -548,6 +648,10 @@ export type Database = {
         Args: { p_merchant_id: string }
         Returns: Json
       }
+      rpc_get_public_program_by_slug: {
+        Args: { p_slug: string }
+        Returns: Json
+      }
       rpc_list_staff_merchants: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -575,6 +679,42 @@ export type Database = {
         }
         Returns: Json
       }
+      rpc_owner_create_program: {
+        Args: {
+          p_idempotency_key?: string
+          p_merchant_id: string
+          p_mode: string
+          p_request_hash?: string
+          p_request_id?: string
+          p_step_idr?: number
+          p_terms?: string
+        }
+        Returns: Json
+      }
+      rpc_owner_create_reward: {
+        Args: {
+          p_cost: number
+          p_discount_idr?: number
+          p_idempotency_key?: string
+          p_kind: string
+          p_name: string
+          p_program_id: string
+          p_request_hash?: string
+          p_request_id?: string
+        }
+        Returns: Json
+      }
+      rpc_owner_get_program: { Args: { p_program_id: string }; Returns: Json }
+      rpc_owner_publish_program: {
+        Args: {
+          p_idempotency_key: string
+          p_program_id: string
+          p_request_hash: string
+          p_request_id: string
+          p_version: number
+        }
+        Returns: Json
+      }
       rpc_owner_update_outlet: {
         Args: {
           p_idempotency_key: string
@@ -583,6 +723,35 @@ export type Database = {
           p_outlet_id: string
           p_request_hash: string
           p_request_id: string
+          p_version: number
+        }
+        Returns: Json
+      }
+      rpc_owner_update_program: {
+        Args: {
+          p_brand?: Json
+          p_idempotency_key?: string
+          p_mode?: string
+          p_program_id: string
+          p_request_hash?: string
+          p_request_id?: string
+          p_step_idr?: number
+          p_terms?: string
+          p_version: number
+        }
+        Returns: Json
+      }
+      rpc_owner_update_reward: {
+        Args: {
+          p_active?: boolean
+          p_cost?: number
+          p_discount_idr?: number
+          p_idempotency_key?: string
+          p_name?: string
+          p_program_id: string
+          p_request_hash?: string
+          p_request_id?: string
+          p_reward_id: string
           p_version: number
         }
         Returns: Json
