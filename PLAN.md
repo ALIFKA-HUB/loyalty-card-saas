@@ -252,12 +252,12 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS.
 - **Tes:** `tests/integration/corrections.test.ts`.
 - **Masukan:** Riwayat `T5–6`, endpoint `claims`, `reverse` dan `admin/cases`.
 - **Keluaran:** `reverseSale(actor: Actor, transactionId: UUID, reason: string, key: UUID): Promise<Result | ReviewCase>`.
-- [ ] Buat branch `feat/t8-1-late-claims-reversals-cases` dari `main`.
-- [ ] Tulis tes `claimOriginalDate`, `futureClaimDenied`, `cashierReverseDenied`, `reverseTwice`, `reverseMergedSource`, `insufficientCreatesOneCase` dan `adminResolutionKeepsBalance`.
-- [ ] Jalankan `pnpm test:integration tests/integration/corrections.test.ts` untuk membuktikan kegagalan awal. Pembatalan berulang mengubah saldo dua kali atau saldo menjadi negatif. Simpan atomic commit `test(operations): add late claim, reversal idempotency, and review case tests` dengan komentar detail.
-- [ ] Buat `review_cases`, reversal append-only dan klaim pada tanggal struk. Lengkapi `M7` serta `A3`. Jalankan validasi hak owner, alasan dan referensi transaksi utuh.
-- [ ] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan saldo kurang mengembalikan `202` tanpa mengubah transaksi. Pembatalan gabungan membalik dampak bersih.
-- [ ] Periksa diff, simpan atomic commit `feat(db): create review_cases and append-only reversal RPC`, `feat(operations): implement late receipt claims, owner reversals M7, and admin cases A3`, serta `docs(plan): mark T8.1 claims and reversals complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
+- [x] Buat branch `feat/t8-1-late-claims-reversals-cases` dari `main`.
+- [x] Tulis tes `claimOriginalDate`, `futureClaimDenied`, `cashierReverseDenied`, `reverseTwice`, `reverseMergedSource`, `insufficientCreatesOneCase` dan `adminResolutionKeepsBalance`.
+- [x] Jalankan `pnpm test:integration tests/integration/corrections.test.ts` untuk membuktikan kegagalan awal. Pembatalan berulang mengubah saldo dua kali atau saldo menjadi negatif. Simpan atomic commit `test(operations): add late claim, reversal idempotency, and review case tests` dengan komentar detail.
+- [x] Buat `review_cases`, reversal append-only dan klaim pada tanggal struk. Lengkapi `M7` serta `A3`. Jalankan validasi hak owner, alasan dan referensi transaksi utuh.
+- [x] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan saldo kurang mengembalikan `202` tanpa mengubah transaksi. Pembatalan gabungan membalik dampak bersih.
+- [x] Periksa diff, simpan atomic commit `feat(db): create review_cases and append-only reversal RPC`, `feat(operations): implement late receipt claims, owner reversals M7, and admin cases A3`, serta `docs(plan): mark T8.1 claims and reversals complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
 
 ### T8.2. Kunjungan ulang 30 hari
 - **Berkas:** `supabase/migrations/20261213001000_cohorts.sql`, `src/features/reports/cohorts.ts`, `src/app/(staff)/owner/page.tsx`, `src/app/admin/merchants/page.tsx`.

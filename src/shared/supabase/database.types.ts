@@ -592,6 +592,57 @@ export type Database = {
         }
         Relationships: []
       }
+      review_cases: {
+        Row: {
+          created_at: string
+          id: string
+          opened_by: string
+          reason: string
+          resolution: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          state: string
+          transaction_id: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          opened_by: string
+          reason: string
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          state?: string
+          transaction_id: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          opened_by?: string
+          reason?: string
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          state?: string
+          transaction_id?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "review_cases_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: true
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rewards: {
         Row: {
           active: boolean
@@ -1047,6 +1098,15 @@ export type Database = {
         }
         Returns: Json
       }
+      rpc_admin_list_cases: {
+        Args: {
+          p_cursor_created_at?: string
+          p_cursor_id?: string
+          p_limit?: number
+          p_state?: string
+        }
+        Returns: Json
+      }
       rpc_admin_list_merchants: {
         Args: {
           p_cursor_created_at?: string
@@ -1076,6 +1136,17 @@ export type Database = {
           p_request_hash: string
           p_request_id: string
           p_token_hash: string
+        }
+        Returns: Json
+      }
+      rpc_admin_resolve_case: {
+        Args: {
+          p_case_id: string
+          p_idempotency_key: string
+          p_request_hash: string
+          p_request_id?: string
+          p_resolution: string
+          p_version: number
         }
         Returns: Json
       }
@@ -1151,6 +1222,19 @@ export type Database = {
         Returns: Json
       }
       rpc_owner_get_program: { Args: { p_program_id: string }; Returns: Json }
+      rpc_owner_list_transactions: {
+        Args: {
+          p_cursor_id?: string
+          p_cursor_occurred_at?: string
+          p_from?: string
+          p_limit?: number
+          p_merchant_id: string
+          p_outlet_id?: string
+          p_receipt?: string
+          p_to?: string
+        }
+        Returns: Json
+      }
       rpc_owner_publish_program: {
         Args: {
           p_idempotency_key: string
@@ -1265,6 +1349,30 @@ export type Database = {
         Returns: Json
       }
       rpc_tx_get_detail: { Args: { p_transaction_id: string }; Returns: Json }
+      rpc_tx_late_claim: {
+        Args: {
+          p_idempotency_key?: string
+          p_occurred_at: string
+          p_outlet_id?: string
+          p_purchase: Json
+          p_reason: string
+          p_receipt: string
+          p_request_hash?: string
+          p_request_id?: string
+          p_scan_id: string
+        }
+        Returns: Json
+      }
+      rpc_tx_reverse: {
+        Args: {
+          p_idempotency_key: string
+          p_reason: string
+          p_request_hash: string
+          p_request_id?: string
+          p_transaction_id: string
+        }
+        Returns: Json
+      }
       rpc_wallet_bind_merge_intent: {
         Args: { p_intent_id: string; p_proof_hash: string }
         Returns: Json
