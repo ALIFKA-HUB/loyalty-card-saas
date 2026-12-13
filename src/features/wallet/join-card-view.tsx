@@ -277,6 +277,7 @@ export function JoinCardView({
               </div>
             ) : (
               <div
+                role="img"
                 aria-label={`0 dari ${stampSlots} stamp terisi`}
                 className="grid grid-cols-6 gap-1.5"
               >

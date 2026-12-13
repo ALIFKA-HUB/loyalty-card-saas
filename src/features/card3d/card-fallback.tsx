@@ -148,6 +148,7 @@ export function CardFallback({
           </div>
         ) : (
           <div
+            role="img"
             aria-label={`${Math.min(balance, stampSlots)} dari ${stampSlots} stamp terisi`}
             className="grid grid-cols-5 gap-1.5"
           >
