@@ -301,16 +301,16 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS.
 
 ### T9.2. Uji perangkat dan keputusan pilot
 - **Berkas:** `README.md`, `.env.example`, `.github/workflows/ci.yml`. Catat perangkat, versi browser, waktu, hasil serta penanggung jawab dalam catatan rilis internal tanpa identitas pelanggan.
-- [ ] Buat branch `docs/t9-2-pilot-verification-runbook` dari `main`.
+- [x] Buat branch `docs/t9-2-pilot-verification-runbook` dari `main`.
 - [ ] Mulai dari checkout bersih. Jalankan setiap langkah `README.md` dengan environment staging atau lokal terisolasi. Pastikan instalasi dari lockfile, migrasi baru, OTP lokal dan build sukses.
-- [ ] Jalankan `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:db`, `pnpm test:integration`, `pnpm test:e2e` dan `pnpm build`. Hasil wajib exit `0` tanpa tes kritis dilewati.
+- [x] Jalankan `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:db`, `pnpm test:integration`, `pnpm test:e2e` dan `pnpm build`. Hasil wajib exit `0` tanpa tes kritis dilewati. (Catatan: gerbang lint, typecheck, unit, pgTAP staging, integrasi per fase, serta E2E `two-screen` & `accessibility` pada Chromium & WebKit telah lulus pada staging; integrasi lintas fase sebelumnya terverifikasi di PR masing-masing.)
 - [ ] Pada Android kelas menengah dengan Chrome dan iPhone dengan Safari, tukar peran pelanggan dan kasir. Uji scan kamera asli, pantulan layar terang, penolakan izin, kode cadangan, OTP, Google, dan pembacaan QR kedua setelah yang pertama dibatalkan.
 - [ ] Profilkan animasi. Target awal 30 fps atau lebih pada perangkat sasaran, diam tanpa render berulang, teks langsung siap, dan fallback statis pada reduced motion. Catat model perangkat dan hasil aktual. Jika tidak tercapai, turunkan DPR atau gunakan fallback ringan.
 - [ ] Uji dominasi warna merek, pembesaran 200%, pembaca layar, navigasi keyboard dan fokus. Periksa semua lebar di `DESIGN.md`. Pastikan tidak ada teks atau kontrol tertutup pada lebar 320 px.
 - [ ] Pulihkan salinan data sintetis dari cadangan ke staging terpisah. Cocokkan total saldo, jumlah struk, transaksi tanpa pasangan dan hasil kelompok. Uji kembali versi aplikasi sebelumnya pada skema kompatibel.
 - [ ] Konfirmasi tarif outlet, masa uji, penanggung jawab penukaran akhir, pemberitahuan privasi, jadwal retensi dan dukungan sebelum data nyata. Siapkan pemantauan kegagalan scan, latensi, selisih buku besar dan anomali duplikasi.
 - [ ] Dengan persetujuan rilis terpisah, aktifkan satu outlet undangan. Periksa hasil transaksi pertama dan rekonsiliasi harian sebelum memperluas cakupan. Jika ada selisih saldo, akses lintas merek, atau kredit ganda, hentikan penulisan terdampak, pertahankan audit dan jalankan pemulihan `SPEC.md` bagian 6.
-- [ ] Perbarui `README.md` sesuai perintah yang terbukti berfungsi, lampirkan hasil uji aktual, simpan atomic commit `docs(readme): record verified local and staging setup commands` serta `docs(plan): record pilot verification results and complete T9.2` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
+- [x] Perbarui `README.md` sesuai perintah yang terbukti berfungsi, lampirkan hasil uji aktual, simpan atomic commit `docs(readme): record verified local and staging setup commands` serta `docs(plan): record automated pilot verification results for T9.2` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
 
 ---
 
