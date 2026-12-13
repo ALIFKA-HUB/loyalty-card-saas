@@ -264,12 +264,12 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS.
 - **Tes:** `supabase/tests/cohorts.test.sql`, `tests/integration/reports.test.ts`.
 - **Masukan:** Transaksi sah setelah koreksi `T8.1`, `PRD.md` bagian 2.
 - **Keluaran:** `merchantReport(actor: Actor, filter: ReportFilter): Promise<MerchantReport>`, `pilotCohort(actor: Actor, cohort: number): Promise<PilotReport>`.
-- [ ] Buat branch `feat/t8-2-mature-30d-cohort-reports` dari `main`.
-- [ ] Tulis tes `sameDayExcluded`, `day1And30Included`, `day31Excluded`, `crossBranchAndTimezone`, `mergedMemberOnce`, `lateClaimReorders`, `voidedFirstSale`, `cohort99Pending` dan `full100`.
-- [ ] Jalankan `pnpm test:db` untuk membuktikan kegagalan awal. Anggota yang belum matang muncul dalam penyebut atau pembelian di cabang kedua terabaikan. Simpan atomic commit `test(reports): add 30-day mature cohort and timezone boundary tests` dengan komentar detail.
-- [ ] Bangun query untuk kartu akhir dan tanggal outlet asal. Bedakan hitungan per bulan milik merchant dari kelompok platform per 100. Tampilkan `M6` dan ringkasan `A1` dengan tanggal kesiapan.
-- [ ] Ulangi tes sasaran bersama `pnpm test:integration tests/integration/reports.test.ts`. Pastikan fixture 27 kembali dari 100 matang menghasilkan `27,0%`. Angka kelompok belum lengkap tetap `null`.
-- [ ] Periksa diff, simpan atomic commit `feat(db): add mature 30-day repeat purchase cohort SQL views`, `feat(reports): implement merchant monthly metrics M6 and admin pilot cohorts A1`, serta `docs(plan): mark T8.2 30-day repeat reports complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
+- [x] Buat branch `feat/t8-2-mature-30d-cohort-reports` dari `main`.
+- [x] Tulis tes `sameDayExcluded`, `day1And30Included`, `day31Excluded`, `crossBranchAndTimezone`, `mergedMemberOnce`, `lateClaimReorders`, `voidedFirstSale`, `cohort99Pending` dan `full100`.
+- [x] Jalankan `pnpm test:db` untuk membuktikan kegagalan awal. Anggota yang belum matang muncul dalam penyebut atau pembelian di cabang kedua terabaikan. Simpan atomic commit `test(reports): add 30-day mature cohort and timezone boundary tests` dengan komentar detail.
+- [x] Bangun query untuk kartu akhir dan tanggal outlet asal. Bedakan hitungan per bulan milik merchant dari kelompok platform per 100. Tampilkan `M6` dan ringkasan `A1` dengan tanggal kesiapan.
+- [x] Ulangi tes sasaran bersama `pnpm test:integration tests/integration/reports.test.ts`. Pastikan fixture 27 kembali dari 100 matang menghasilkan `27,0%`. Angka kelompok belum lengkap tetap `null`.
+- [x] Periksa diff, simpan atomic commit `feat(db): add mature 30-day repeat purchase cohort SQL views`, `feat(reports): implement merchant monthly metrics M6 and admin pilot cohorts A1`, serta `docs(plan): mark T8.2 30-day repeat reports complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
 
 ### T8.3. Penutupan program dan rekonsiliasi
 - **Berkas:** `supabase/migrations/20261213001100_closure.sql`, `src/features/operations/billing.ts`, `src/features/operations/reconciliation.ts`, `src/app/admin/billing/page.tsx`, `src/features/wallet/cards.ts`.
