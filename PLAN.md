@@ -220,12 +220,12 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS.
 - **Tes:** `tests/integration/redemption.test.ts`, `supabase/tests/redemption.test.sql`.
 - **Masukan:** `commitSale` `T5.2` dan persetujuan `T6.1`.
 - **Keluaran:** `commitSale(actor: Actor, input: SaleInput, key: UUID): Promise<Result>` dengan `purchase` nullable untuk redeem.
-- [ ] Buat branch `feat/t6-2-combined-redeem-earn-commit` dari `main`.
-- [ ] Tulis tes `redeemOnly12Minus10Is2`, `combined12Minus10Plus2Is4`, `cannotSpendFutureEarnings`, `stalePrice`, `disabledReward`, `cancellationRace` dan `failureAfterDebit`.
-- [ ] Jalankan `pnpm test:integration tests/integration/redemption.test.ts` untuk membuktikan kegagalan awal. Salah satu sisi transaksi tetap tersimpan saat penulisan kedua gagal. Simpan atomic commit `test(redeem): add atomic debit-then-credit and stale price guard tests` dengan komentar detail.
-- [ ] Perluas RPC yang sama dengan pemeriksaan saldo awal dan versi hadiah. Debit lalu kredit bagian berbayar. Tampilkan dua baris perubahan serta instruksi penyerahan hanya setelah sukses.
-- [ ] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan pada kegagalan tidak ada debit, kredit atau transaksi setengah jadi. Nomor struk gabungan terpakai sekali.
-- [ ] Periksa diff, simpan atomic commit `feat(db): extend commit RPC for atomic redemption and combined checkout`, `feat(checkout): display dual ledger lines and handover prompt on cashier screen`, serta `docs(plan): mark T6.2 combined redemption complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
+- [x] Buat branch `feat/t6-2-combined-redeem-earn-commit` dari `main`.
+- [x] Tulis tes `redeemOnly12Minus10Is2`, `combined12Minus10Plus2Is4`, `cannotSpendFutureEarnings`, `stalePrice`, `disabledReward`, `cancellationRace` dan `failureAfterDebit`.
+- [x] Jalankan `pnpm test:integration tests/integration/redemption.test.ts` untuk membuktikan kegagalan awal. Salah satu sisi transaksi tetap tersimpan saat penulisan kedua gagal. Simpan atomic commit `test(redeem): add atomic debit-then-credit and stale price guard tests` dengan komentar detail.
+- [x] Perluas RPC yang sama dengan pemeriksaan saldo awal dan versi hadiah. Debit lalu kredit bagian berbayar. Tampilkan dua baris perubahan serta instruksi penyerahan hanya setelah sukses.
+- [x] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan pada kegagalan tidak ada debit, kredit atau transaksi setengah jadi. Nomor struk gabungan terpakai sekali.
+- [x] Periksa diff, simpan atomic commit `feat(db): extend commit RPC for atomic redemption and combined checkout`, `feat(checkout): display dual ledger lines and handover prompt on cashier screen`, serta `docs(plan): mark T6.2 combined redemption complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
 
 ---
 
