@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { getActiveScanForCard } from "@/features/checkout/scan";
 import type { Actor } from "@/features/identity/session";
 import { getCardDetail } from "@/features/wallet/cards";
-import { WalletQrSkeleton } from "@/features/wallet/wallet-qr-skeleton";
+import { WalletQrView } from "@/features/wallet/wallet-qr-view";
+import type { ActiveCardScan } from "@/shared/client/checkout-types";
 import type { CardDetailResponse } from "@/shared/client/wallet-types";
 import { AppHttpError } from "@/shared/server/http";
 import { createSupabaseServerClient } from "@/shared/supabase/server";
@@ -36,8 +38,13 @@ export default async function WalletQrPage({ params }: WalletQrPageProps) {
   };
 
   let detail: CardDetailResponse | null = null;
+  let initialActiveScan: ActiveCardScan | null = null;
+
   try {
     detail = await getCardDetail(actor, id, { supabase });
+    if (detail.card.state !== "archived") {
+      initialActiveScan = await getActiveScanForCard(actor, id, { supabase });
+    }
   } catch (error) {
     if (
       !(
@@ -72,5 +79,11 @@ export default async function WalletQrPage({ params }: WalletQrPageProps) {
     );
   }
 
-  return <WalletQrSkeleton detail={detail} />;
+  return (
+    <WalletQrView
+      key={detail.card.id}
+      detail={detail}
+      initialActiveScan={initialActiveScan}
+    />
+  );
 }

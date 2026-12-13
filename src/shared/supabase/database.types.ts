@@ -551,6 +551,37 @@ export type Database = {
           },
         ]
       }
+      rate_buckets: {
+        Row: {
+          action: string
+          attempts: number
+          created_at: string
+          id: string
+          scope_hash: string
+          updated_at: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          attempts?: number
+          created_at?: string
+          id?: string
+          scope_hash: string
+          updated_at?: string
+          window_start: string
+        }
+        Update: {
+          action?: string
+          attempts?: number
+          created_at?: string
+          id?: string
+          scope_hash?: string
+          updated_at?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       rewards: {
         Row: {
           active: boolean
@@ -595,6 +626,96 @@ export type Database = {
             columns: ["program_id"]
             isOneToOne: false
             referencedRelation: "programs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scan_sessions: {
+        Row: {
+          claim_until: string | null
+          claimed_by: string | null
+          code_hash: string
+          cost: number | null
+          created_at: string
+          expires_at: string
+          id: string
+          membership_id: string
+          merchant_id: string
+          outlet_id: string | null
+          purpose: string
+          reward_id: string | null
+          reward_version: number | null
+          state: string
+          token_hash: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          claim_until?: string | null
+          claimed_by?: string | null
+          code_hash: string
+          cost?: number | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          membership_id: string
+          merchant_id: string
+          outlet_id?: string | null
+          purpose: string
+          reward_id?: string | null
+          reward_version?: number | null
+          state?: string
+          token_hash: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          claim_until?: string | null
+          claimed_by?: string | null
+          code_hash?: string
+          cost?: number | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          membership_id?: string
+          merchant_id?: string
+          outlet_id?: string | null
+          purpose?: string
+          reward_id?: string | null
+          reward_version?: number | null
+          state?: string
+          token_hash?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scan_sessions_membership_merchant_fkey"
+            columns: ["merchant_id", "membership_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["merchant_id", "id"]
+          },
+          {
+            foreignKeyName: "scan_sessions_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: false
+            referencedRelation: "merchants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scan_sessions_outlet_merchant_fkey"
+            columns: ["merchant_id", "outlet_id"]
+            isOneToOne: false
+            referencedRelation: "outlets"
+            referencedColumns: ["merchant_id", "id"]
+          },
+          {
+            foreignKeyName: "scan_sessions_reward_id_fkey"
+            columns: ["reward_id"]
+            isOneToOne: false
+            referencedRelation: "rewards"
             referencedColumns: ["id"]
           },
         ]
@@ -755,7 +876,18 @@ export type Database = {
         }
         Returns: Json
       }
+      _rate_bucket_consume: {
+        Args: {
+          p_action: string
+          p_increment?: boolean
+          p_limit: number
+          p_scope_hash: string
+          p_window_seconds: number
+        }
+        Returns: Json
+      }
       can_operate: { Args: { p_outlet_id: string }; Returns: boolean }
+      can_subscribe_scan: { Args: { p_topic: string }; Returns: boolean }
       is_owner: { Args: { p_merchant_id: string }; Returns: boolean }
       is_platform_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       rpc_accept_invitation: {
@@ -943,6 +1075,45 @@ export type Database = {
           p_request_id: string
           p_staff_id: string
           p_version: number
+        }
+        Returns: Json
+      }
+      rpc_scan_cancel: {
+        Args: { p_request_id?: string; p_scan_id: string }
+        Returns: Json
+      }
+      rpc_scan_claim: {
+        Args: {
+          p_code_hash?: string
+          p_input_error_code?: string
+          p_input_error_field?: string
+          p_input_error_message?: string
+          p_outlet_id: string
+          p_request_id?: string
+          p_token_hash?: string
+        }
+        Returns: Json
+      }
+      rpc_scan_get_active_for_card: {
+        Args: { p_membership_id: string }
+        Returns: Json
+      }
+      rpc_scan_get_claimed_for_cashier: {
+        Args: { p_scan_id: string }
+        Returns: Json
+      }
+      rpc_scan_get_status: { Args: { p_scan_id: string }; Returns: Json }
+      rpc_scan_issue: {
+        Args: {
+          p_code_hashes: string[]
+          p_idempotency_key?: string
+          p_membership_id: string
+          p_purpose: string
+          p_request_hash?: string
+          p_request_id?: string
+          p_reward_id?: string
+          p_reward_version?: number
+          p_token_hash: string
         }
         Returns: Json
       }
