@@ -124,6 +124,13 @@ export interface PaymentRecordResult {
   subscription: SubscriptionSummary;
 }
 
+export interface StopOutletResult {
+  outlet_state: "stopped" | "redemption_only";
+  merchant_state: "active" | "closing";
+  redeem_until: string | null;
+  closing_outlet_id: string | null;
+}
+
 export interface BadgeDisplay {
   label: string;
   tone: "neutral" | "success" | "warning" | "danger";

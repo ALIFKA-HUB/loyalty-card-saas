@@ -276,12 +276,12 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS.
 - **Tes:** `tests/integration/closure.test.ts`, `supabase/tests/reconcile.test.sql`.
 - **Masukan:** Langganan `T3.1`, commit `T6` dan kasus `T8.1`.
 - **Keluaran:** `stopOutlet(actor: Actor, input: StopInput): Promise<Closure>`, `reconcileBalances(): Promise<Discrepancy[]>`.
-- [ ] Buat branch `feat/t8-3-programme-closure-reconcile` dari `main`.
-- [ ] Tulis tes `oneBranchStops`, `finalStopRequiresOutlet`, `closingBlocksEarn`, `redeemAt719Hours`, `archiveAt720Hours`, `staleScanRejected` dan `detectUnbalancedLedger`.
-- [ ] Jalankan `pnpm test:integration tests/integration/closure.test.ts` untuk membuktikan kegagalan awal. Penutupan satu outlet membekukan seluruh merek atau sesi lama masih bisa memberi progres. Simpan atomic commit `test(closure): add 720-hour redemption window and balance reconciliation tests` dengan komentar detail.
-- [ ] Terapkan state closing pada `join`, `issue`, `claim` dan `commit`. Beri pengumuman lokasi serta tanggal akhir di dompet. Sediakan rekonsiliasi read-only terjadwal harian dan alert untuk operator.
-- [ ] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan akses arsip baca saja dan setiap selisih pada fixture terdeteksi.
-- [ ] Periksa diff, simpan atomic commit `feat(db): add outlet closure state guards and ledger reconciliation query`, `feat(operations): implement outlet stop flow, wallet closure notices, and daily audit`, serta `docs(plan): mark T8.3 closure and reconciliation complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
+- [x] Buat branch `feat/t8-3-programme-closure-reconcile` dari `main`.
+- [x] Tulis tes `oneBranchStops`, `finalStopRequiresOutlet`, `closingBlocksEarn`, `redeemAt719Hours`, `archiveAt720Hours`, `staleScanRejected` dan `detectUnbalancedLedger`.
+- [x] Jalankan `pnpm test:integration tests/integration/closure.test.ts` untuk membuktikan kegagalan awal. Penutupan satu outlet membekukan seluruh merek atau sesi lama masih bisa memberi progres. Simpan atomic commit `test(closure): add 720-hour redemption window and balance reconciliation tests` dengan komentar detail.
+- [x] Terapkan state closing pada `join`, `issue`, `claim` dan `commit`. Beri pengumuman lokasi serta tanggal akhir di dompet. Sediakan rekonsiliasi read-only terjadwal harian dan alert untuk operator.
+- [x] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan akses arsip baca saja dan setiap selisih pada fixture terdeteksi.
+- [x] Periksa diff, simpan atomic commit `feat(db): add outlet closure state guards and ledger reconciliation query`, `feat(operations): implement outlet stop flow, wallet closure notices, and daily audit`, serta `docs(plan): mark T8.3 closure and reconciliation complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
 
 ---
 

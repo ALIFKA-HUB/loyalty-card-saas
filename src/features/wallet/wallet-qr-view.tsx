@@ -63,6 +63,7 @@ type UiScanState =
   | "expired"
   | "cancelled"
   | "committed"
+  | "closing_only"
   | "archived"
   | "error";
 
@@ -113,6 +114,8 @@ export function WalletQrView({
   } = detail;
 
   const isArchived = card.state === "archived";
+  const isClosingEarnBlocked =
+    card.state === "closing" && !redeemTarget && !initialActiveScan;
 
   const [scanId, setScanId] = useState<string | null>(
     initialActiveScan ? initialActiveScan.id : null,
@@ -120,6 +123,9 @@ export function WalletQrView({
   const [scanState, setScanState] = useState<UiScanState>(() => {
     if (isArchived) {
       return "archived";
+    }
+    if (isClosingEarnBlocked) {
+      return "closing_only";
     }
     if (initialActiveScan) {
       return "claimed";
@@ -286,6 +292,7 @@ export function WalletQrView({
   useEffect(() => {
     if (
       isArchived ||
+      isClosingEarnBlocked ||
       initialLoadWasClaimedRef.current ||
       scanStateRef.current !== "loading"
     ) {
@@ -324,10 +331,16 @@ export function WalletQrView({
     return () => {
       effectActive = false;
     };
-  }, [applyIssuedResult, card.id, isArchived, redeemTarget]);
+  }, [
+    applyIssuedResult,
+    card.id,
+    isArchived,
+    isClosingEarnBlocked,
+    redeemTarget,
+  ]);
 
   const handleIssueNewQr = useCallback(async () => {
-    if (isArchived) {
+    if (isArchived || isClosingEarnBlocked) {
       return;
     }
     setScanState("loading");
@@ -360,7 +373,13 @@ export function WalletQrView({
     issuingPromiseRef.current = promise;
     const res = await promise;
     await applyIssuedResult(res, () => true);
-  }, [applyIssuedResult, card.id, isArchived, redeemTarget]);
+  }, [
+    applyIssuedResult,
+    card.id,
+    isArchived,
+    isClosingEarnBlocked,
+    redeemTarget,
+  ]);
 
   const refreshScanStatus = useCallback(async () => {
     if (!scanId || pollingInFlightRef.current) {
@@ -645,6 +664,38 @@ export function WalletQrView({
           <StatusBanner tone="error" message={actionError} />
         ) : null}
 
+        {scanState === "closing_only" ? (
+          <section className="flex flex-col items-center gap-4 rounded-[20px] border border-[var(--divider)] bg-[var(--surface)] p-6 text-center">
+            <h2 className="type-section-title text-[var(--text)]">
+              Perolehan saldo sudah ditutup
+            </h2>
+            <p className="text-[15px] leading-[22px] text-[var(--secondary)]">
+              Program {card.merchant_name} sedang dalam masa penukaran. Anda
+              hanya dapat menukar sisa saldo menjadi hadiah
+              {redeemUntil ? ` hingga ${formatDateId(redeemUntil)}` : ""}
+              {closingOutlet ? ` di ${closingOutlet.name}` : ""}.
+            </p>
+            <div className="flex w-full flex-col gap-2.5">
+              <Action asChild fullWidth>
+                <Link href={`/wallet/${card.id}/rewards`} prefetch={false}>
+                  <GiftIcon size={20} weight="regular" aria-hidden="true" />
+                  <span>Lihat hadiah</span>
+                </Link>
+              </Action>
+              <Action asChild variant="secondary" fullWidth>
+                <Link href={`/wallet/${card.id}/history`} prefetch={false}>
+                  <ClockCounterClockwiseIcon
+                    size={18}
+                    weight="regular"
+                    aria-hidden="true"
+                  />
+                  <span>Lihat riwayat</span>
+                </Link>
+              </Action>
+            </div>
+          </section>
+        ) : null}
+
         {scanState === "archived" ? (
           <section className="flex flex-col items-center gap-4 rounded-[20px] border border-[var(--divider)] bg-[var(--surface)] p-6 text-center">
             <h2 className="type-section-title text-[var(--text)]">
@@ -653,11 +704,23 @@ export function WalletQrView({
             <p className="text-[15px] leading-[22px] text-[var(--secondary)]">
               QR kasir tidak lagi tersedia karena program ini sudah berakhir.
             </p>
-            <Action asChild variant="secondary" fullWidth>
-              <Link href="/wallet" prefetch={false}>
-                Kembali ke dompet
-              </Link>
-            </Action>
+            <div className="flex w-full flex-col gap-2.5">
+              <Action asChild variant="secondary" fullWidth>
+                <Link href={`/wallet/${card.id}/history`} prefetch={false}>
+                  <ClockCounterClockwiseIcon
+                    size={18}
+                    weight="regular"
+                    aria-hidden="true"
+                  />
+                  <span>Lihat riwayat</span>
+                </Link>
+              </Action>
+              <Action asChild variant="ghost" fullWidth>
+                <Link href="/wallet" prefetch={false}>
+                  Kembali ke dompet
+                </Link>
+              </Action>
+            </div>
           </section>
         ) : null}
 

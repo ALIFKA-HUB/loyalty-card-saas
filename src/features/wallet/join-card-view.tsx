@@ -366,8 +366,21 @@ export function JoinCardView({
           <div className="flex flex-col gap-3">
             {existingCardId ? (
               <Action asChild fullWidth>
-                <Link href={`/wallet/${existingCardId}/qr`} prefetch={false}>
-                  Buka kartu
+                <Link
+                  href={
+                    program.state === "archived"
+                      ? `/wallet/${existingCardId}/history`
+                      : program.state === "closing"
+                        ? `/wallet/${existingCardId}/rewards`
+                        : `/wallet/${existingCardId}/qr`
+                  }
+                  prefetch={false}
+                >
+                  {program.state === "archived"
+                    ? "Lihat riwayat"
+                    : program.state === "closing"
+                      ? "Lihat hadiah"
+                      : "Buka kartu"}
                 </Link>
               </Action>
             ) : !isClosedProgram ? (
