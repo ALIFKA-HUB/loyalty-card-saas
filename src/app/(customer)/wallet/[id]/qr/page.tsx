@@ -12,19 +12,55 @@ import { Action } from "@/shared/ui/action";
 
 export const dynamic = "force-dynamic";
 
-interface WalletQrPageProps {
+export interface WalletQrPageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{
+    purpose?: string | string[];
+    reward_id?: string | string[];
+    reward_version?: string | string[];
+  }>;
 }
 
-export default async function WalletQrPage({ params }: WalletQrPageProps) {
+function readSingleQuery(
+  value: string | string[] | undefined,
+): string | undefined {
+  if (typeof value === "string") {
+    return value.trim() || undefined;
+  }
+  if (Array.isArray(value) && typeof value[0] === "string") {
+    return value[0].trim() || undefined;
+  }
+  return undefined;
+}
+
+export default async function WalletQrPage({
+  params,
+  searchParams,
+}: WalletQrPageProps) {
   const { id } = await params;
+  const resolvedSearch = await searchParams;
+  const purposeParam = readSingleQuery(resolvedSearch.purpose);
+  const rewardIdParam = readSingleQuery(resolvedSearch.reward_id);
+  const rewardVersionParam = readSingleQuery(resolvedSearch.reward_version);
+  const parsedRewardVersion = rewardVersionParam
+    ? Number.parseInt(rewardVersionParam, 10)
+    : NaN;
+  const isRedeemIntent =
+    purposeParam === "redeem" &&
+    Boolean(rewardIdParam) &&
+    Number.isSafeInteger(parsedRewardVersion) &&
+    parsedRewardVersion > 0;
+
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect(`/account?next=${encodeURIComponent(`/wallet/${id}/qr`)}`);
+    const returnPath = isRedeemIntent && rewardIdParam
+      ? `/wallet/${id}/rewards/${rewardIdParam}`
+      : `/wallet/${id}/qr`;
+    redirect(`/account?next=${encodeURIComponent(returnPath)}`);
   }
 
   const actor: Actor = {
@@ -36,6 +72,12 @@ export default async function WalletQrPage({ params }: WalletQrPageProps) {
     is_admin: false,
     staff: [],
   };
+
+  if (isRedeemIntent && actor.is_guest && rewardIdParam) {
+    redirect(
+      `/account?next=${encodeURIComponent(`/wallet/${id}/rewards/${rewardIdParam}`)}`,
+    );
+  }
 
   let detail: CardDetailResponse | null = null;
   let initialActiveScan: ActiveCardScan | null = null;
@@ -79,11 +121,27 @@ export default async function WalletQrPage({ params }: WalletQrPageProps) {
     );
   }
 
+  const matchedReward =
+    isRedeemIntent && rewardIdParam
+      ? detail.rewards.find((item) => item.id === rewardIdParam)
+      : undefined;
+
+  const redeemTarget =
+    isRedeemIntent && rewardIdParam
+      ? {
+          rewardId: rewardIdParam,
+          rewardVersion: parsedRewardVersion,
+          rewardName: matchedReward?.name ?? "hadiah",
+          rewardCost: matchedReward?.cost ?? 0,
+        }
+      : null;
+
   return (
     <WalletQrView
-      key={detail.card.id}
+      key={`${detail.card.id}:${redeemTarget ? `${redeemTarget.rewardId}:${redeemTarget.rewardVersion}` : "earn"}`}
       detail={detail}
       initialActiveScan={initialActiveScan}
+      redeemTarget={redeemTarget}
     />
   );
 }

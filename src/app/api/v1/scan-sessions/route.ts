@@ -1,6 +1,7 @@
 import {
   issueScan,
   issueScanSchema,
+  requestRedemption,
 } from "@/features/checkout/scan";
 import { requireActor } from "@/features/identity/session";
 import {
@@ -22,11 +23,28 @@ export async function POST(request: Request) {
     const body = await parseJsonBody(request, issueScanSchema);
     const supabase = createSupabaseRequestClient(request);
 
-    const issued = await issueScan(actor, body, {
-      supabase,
-      idempotencyKey,
-      requestId,
-    });
+    const issued =
+      body.purpose === "redeem" &&
+      body.reward_id !== undefined &&
+      body.reward_version !== undefined
+        ? await requestRedemption(
+            actor,
+            {
+              membership_id: body.membership_id,
+              reward_id: body.reward_id,
+              reward_version: body.reward_version,
+            },
+            {
+              supabase,
+              idempotencyKey,
+              requestId,
+            },
+          )
+        : await issueScan(actor, body, {
+            supabase,
+            idempotencyKey,
+            requestId,
+          });
 
     return jsonOk(issued, { status: 201, requestId });
   } catch (error) {
