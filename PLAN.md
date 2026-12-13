@@ -236,12 +236,12 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS.
 - **Tes:** `src/features/card3d/result-card.test.tsx`, `tests/e2e/card3d.spec.ts`.
 - **Masukan:** `Result` terverifikasi `T5–6` dan token `DESIGN.md` bagian 5.
 - **Keluaran:** `ResultCard(props: ResultCardProps): ReactElement`, `animationFor(result: Result, reducedMotion: boolean): MotionPlan`.
-- [ ] Buat branch `feat/t7-1-interactive-3d-foil-card` dari `main`.
-- [ ] Tulis tes `oncePerTransaction`, `noStampAtZero`, `reduceMotionStatic`, `contextLossKeepsActions`, `noCanvasOnCashier`.
-- [ ] Jalankan `pnpm test src/features/card3d/result-card.test.tsx` untuk membuktikan kegagalan awal. Sinyal ganda mengulang cap atau hasil hilang ketika Canvas gagal. Simpan atomic commit `test(card3d): add motion plan, reduced-motion, and WebGL context-loss tests` dengan komentar detail.
-- [ ] Muat renderer dinamis saat dibutuhkan. Gunakan geometri kartu, material foil, pencahayaan lokal, DPR 1–1,5, render demand dan tilt maksimal 10°. DOM tetap memuat saldo dan tombol. Gunakan kembali pada pratinjau `M4`.
-- [ ] Ulangi tes sasaran bersama `pnpm test:e2e tests/e2e/card3d.spec.ts`. Pastikan timer gerak maksimal 760 ms, kehilangan WebGL tidak menghilangkan hasil. Profil perangkat nyata di `T9.2`.
-- [ ] Periksa diff, simpan atomic commit `feat(card3d): build Three.js foil card scene and resilient DOM fallback`, `feat(ui): wire verified transaction result card to C4 and M4 preview`, serta `docs(plan): mark T7.1 3D foil card complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
+- [x] Buat branch `feat/t7-1-interactive-3d-foil-card` dari `main`.
+- [x] Tulis tes `oncePerTransaction`, `noStampAtZero`, `reduceMotionStatic`, `contextLossKeepsActions`, `noCanvasOnCashier`.
+- [x] Jalankan `pnpm test src/features/card3d/result-card.test.tsx` untuk membuktikan kegagalan awal. Sinyal ganda mengulang cap atau hasil hilang ketika Canvas gagal. Simpan atomic commit `test(card3d): add motion plan, reduced-motion, and WebGL context-loss tests` dengan komentar detail.
+- [x] Muat renderer dinamis saat dibutuhkan. Gunakan geometri kartu, material foil, pencahayaan lokal, DPR 1–1,5, render demand dan tilt maksimal 10°. DOM tetap memuat saldo dan tombol. Gunakan kembali pada pratinjau `M4`.
+- [x] Ulangi tes sasaran bersama `pnpm test:e2e tests/e2e/card3d.spec.ts`. Pastikan timer gerak maksimal 760 ms, kehilangan WebGL tidak menghilangkan hasil. Profil perangkat nyata di `T9.2`.
+- [x] Periksa diff, simpan atomic commit `feat(card3d): build Three.js foil card scene and resilient DOM fallback`, `feat(ui): wire verified transaction result card to C4 and M4 preview`, serta `docs(plan): mark T7.1 3D foil card complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
 
 ---
 
