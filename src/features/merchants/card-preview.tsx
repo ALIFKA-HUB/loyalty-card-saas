@@ -2,6 +2,7 @@
 
 import {
   CoffeeIcon,
+  CubeIcon,
   EyeIcon,
   EyeSlashIcon,
   SparkleIcon,
@@ -9,6 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import Image from "next/image";
 import { useState, type ReactElement } from "react";
+import { ResultCard } from "@/features/card3d/result-card";
 import {
   evaluateCardColorContrast,
   unitLabelForMode,
@@ -247,29 +249,71 @@ export function DualCardPreview({
   ...cardProps
 }: DualCardPreviewProps): ReactElement {
   const [mobileOpen, setMobileOpen] = useState(defaultOpenOnMobile);
+  const [show3d, setShow3d] = useState(false);
 
   return (
     <div className="flex flex-col gap-3">
-      {collapsibleOnMobile ? (
-        <div className="md:hidden">
-          <Action
-            variant="secondary"
-            size="compact"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-expanded={mobileOpen}
-          >
-            {mobileOpen ? (
-              <>
-                <EyeSlashIcon size={18} weight="regular" aria-hidden="true" />
-                <span>Sembunyikan pratinjau</span>
-              </>
-            ) : (
-              <>
-                <EyeIcon size={18} weight="regular" aria-hidden="true" />
-                <span>Lihat pratinjau</span>
-              </>
-            )}
-          </Action>
+      <div className="flex flex-wrap items-center gap-2">
+        {collapsibleOnMobile ? (
+          <div className="md:hidden">
+            <Action
+              variant="secondary"
+              size="compact"
+              onClick={() => setMobileOpen((prev) => !prev)}
+              aria-expanded={mobileOpen}
+            >
+              {mobileOpen ? (
+                <>
+                  <EyeSlashIcon size={18} weight="regular" aria-hidden="true" />
+                  <span>Sembunyikan pratinjau</span>
+                </>
+              ) : (
+                <>
+                  <EyeIcon size={18} weight="regular" aria-hidden="true" />
+                  <span>Lihat pratinjau</span>
+                </>
+              )}
+            </Action>
+          </div>
+        ) : null}
+
+        <Action
+          variant="secondary"
+          size="compact"
+          onClick={() => setShow3d((prev) => !prev)}
+          aria-pressed={show3d}
+        >
+          <CubeIcon size={18} weight="regular" aria-hidden="true" />
+          <span>{show3d ? "Tutup pratinjau 3D" : "Pratinjau 3D"}</span>
+        </Action>
+      </div>
+
+      {show3d ? (
+        <div className="rounded-[20px] border border-[#33312D] bg-[#211F1B] p-4">
+          <p className="type-caption mb-2 font-semibold text-[#D4CEC1]">
+            Pratinjau kartu 3D (geser untuk memiringkan)
+          </p>
+          <div className="mx-auto max-w-[360px]">
+            <ResultCard
+              merchantName={cardProps.merchantName}
+              mode={cardProps.mode}
+              brand={cardProps.brand}
+              preview
+              result={{
+                transaction_id: "m4-preview",
+                kind: "sale",
+                state: "committed",
+                earned: 3,
+                spent: 0,
+                balance_before: 0,
+                balance_after: cardProps.sampleBalance ?? 3,
+                occurred_at: "2026-12-13T10:00:00Z",
+                outlet_name: "Pratinjau",
+                reward_name: null,
+              }}
+              announcement="Pratinjau saldo kartu"
+            />
+          </div>
         </div>
       ) : null}
 
