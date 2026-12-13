@@ -180,12 +180,12 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS.
 - **Tes:** `tests/integration/scan.test.ts`, `tests/e2e/scanner.spec.ts`.
 - **Masukan:** Keanggotaan, staf, status outlet, kontrak `/scan-sessions`.
 - **Keluaran:** `issueScan(actor: Actor, input: ScanInput): Promise<IssuedScan>`, `claimScan(actor: Actor, input: ClaimInput): Promise<ClaimedScan>`.
-- [ ] Buat branch `feat/t5-1-one-time-qr-scanner` dari `main`.
-- [ ] Tulis tes `twoCashiersOneWinner` memakai dua koneksi independen dengan barrier. `raceQrAgainstCode`, `codeLeadingZero`, `expiredAt90`, `claimExpiredAt120` dan `revokedAccess`.
-- [ ] Jalankan `pnpm test:integration tests/integration/scan.test.ts` untuk membuktikan kegagalan awal. Kedua pengklaim mendapat akses atau kode lama masih berlaku. Simpan atomic commit `test(scan): add concurrent claim race and TTL expiry tests` dengan komentar detail.
-- [ ] Tambahkan `scan_sessions`, `rate_buckets` dan RLS Realtime privat. Gunakan HMAC, kode 8 digit, limit `SPEC.md` dan transisi SQL bersyarat. Lengkapi `C3`, `K1`, fallback kode, penghentian kamera dan pembatalan QR lama. Blokir merge selama klaim.
-- [ ] Ulangi tes sasaran bersama `pnpm test:e2e tests/e2e/scanner.spec.ts`. Pastikan satu klaim menang, saldo belum berubah, kamera ditolak tetap memberi jalan input kode.
-- [ ] Periksa diff, simpan atomic commit `feat(db): create scan_sessions, rate_buckets, and private Realtime policies`, `feat(scan): implement HMAC one-time QR issuance and atomic cashier claim`, `feat(ui): build customer QR view C3 and cashier camera scanner K1 with fallback`, serta `docs(plan): mark T5.1 one-time QR sessions complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
+- [x] Buat branch `feat/t5-1-one-time-qr-scanner` dari `main`.
+- [x] Tulis tes `twoCashiersOneWinner` memakai dua koneksi independen dengan barrier. `raceQrAgainstCode`, `codeLeadingZero`, `expiredAt90`, `claimExpiredAt120` dan `revokedAccess`.
+- [x] Jalankan `pnpm test:integration tests/integration/scan.test.ts` untuk membuktikan kegagalan awal. Kedua pengklaim mendapat akses atau kode lama masih berlaku. Simpan atomic commit `test(scan): add concurrent claim race and TTL expiry tests` dengan komentar detail.
+- [x] Tambahkan `scan_sessions`, `rate_buckets` dan RLS Realtime privat. Gunakan HMAC, kode 8 digit, limit `SPEC.md` dan transisi SQL bersyarat. Lengkapi `C3`, `K1`, fallback kode, penghentian kamera dan pembatalan QR lama. Blokir merge selama klaim.
+- [x] Ulangi tes sasaran bersama `pnpm test:e2e tests/e2e/scanner.spec.ts`. Pastikan satu klaim menang, saldo belum berubah, kamera ditolak tetap memberi jalan input kode.
+- [x] Periksa diff, simpan atomic commit `feat(db): create scan_sessions, rate_buckets, and private Realtime policies`, `feat(scan): implement HMAC one-time QR issuance and atomic cashier claim`, `feat(ui): build customer QR view C3 and cashier camera scanner K1 with fallback`, serta `docs(plan): mark T5.1 one-time QR sessions complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
 
 ### T5.2. Transaksi perolehan, retry dan riwayat
 - **Berkas:** `supabase/migrations/20261213000700_sales.sql`, `src/features/checkout/commit.ts`, `src/features/wallet/history.ts`, `src/app/(staff)/cashier/[scan]/page.tsx`, `src/app/(staff)/cashier/[scan]/done/page.tsx`, `src/app/(customer)/wallet/[id]/history/page.tsx`, `src/app/(customer)/wallet/[id]/result/[scan]/page.tsx`.
