@@ -3,6 +3,7 @@
 import {
   CalendarCheckIcon,
   CreditCardIcon,
+  ProhibitIcon,
   ReceiptIcon,
   SlidersHorizontalIcon,
   UserCircleIcon,
@@ -32,6 +33,7 @@ import {
   type AdminMerchantItem,
   type OutletWithSubscription,
   type PaymentRecordResult,
+  type StopOutletResult,
   type UpsertSubscriptionResult,
 } from "@/shared/client/onboarding-types";
 import type { AdminAccessStatus } from "@/features/operations/admin-merchants-view";
@@ -139,6 +141,20 @@ export function AdminBillingView({
   const [payPending, setPayPending] = useState(false);
   const payKeyRef = useRef<string>("");
 
+  // ponytail: dialog penghentian outlet langsung di A2 tanpa komponen terpisah
+  const [activeStopRow, setActiveStopRow] = useState<OutletBillingRow | null>(
+    null,
+  );
+  const [stopReason, setStopReason] = useState("");
+  const [stopReasonError, setStopReasonError] = useState<string | undefined>();
+  const [closingOutletId, setClosingOutletId] = useState("");
+  const [closingOutletError, setClosingOutletError] = useState<
+    string | undefined
+  >();
+  const [stopPending, setStopPending] = useState(false);
+  const [archivePreviewIso, setArchivePreviewIso] = useState("");
+  const stopKeyRef = useRef<string>("");
+
   const fetchBillingData = useCallback(async () => {
     const collected: AdminMerchantItem[] = [];
     let cursor: string | undefined;
@@ -221,6 +237,7 @@ export function AdminBillingView({
 
   function openSubscriptionEditor(row: OutletBillingRow): void {
     setActivePayRow(null);
+    setActiveStopRow(null);
     setActiveSubRow(row);
     setBannerError(null);
     setMonthlyError(undefined);
@@ -243,8 +260,116 @@ export function AdminBillingView({
     );
   }
 
+  function openStopEditor(row: OutletBillingRow): void {
+    setActiveSubRow(null);
+    setActivePayRow(null);
+    setActiveStopRow(row);
+    setBannerError(null);
+    setStopReason("");
+    setStopReasonError(undefined);
+    setClosingOutletId(row.outlet.id);
+    setClosingOutletError(undefined);
+    setArchivePreviewIso(new Date(Date.now() + 720 * 3600_000).toISOString());
+    stopKeyRef.current = "";
+
+    window.setTimeout(
+      () => document.getElementById("stop-outlet-reason")?.focus(),
+      0,
+    );
+  }
+
+  const stopMerchantOutlets = activeStopRow
+    ? (merchants.find((m) => m.id === activeStopRow.merchantId)?.outlets ?? [])
+    : [];
+  const isLastActiveOutlet = Boolean(
+    activeStopRow &&
+    activeStopRow.outlet.state === "active" &&
+    stopMerchantOutlets.filter(
+      (outlet) =>
+        outlet.state === "active" && outlet.id !== activeStopRow.outlet.id,
+    ).length === 0,
+  );
+
+  async function handleStopOutlet(
+    event: FormEvent<HTMLFormElement>,
+  ): Promise<void> {
+    event.preventDefault();
+    if (!activeStopRow || stopPending) {
+      return;
+    }
+
+    const trimmedReason = stopReason.trim();
+    let valid = true;
+    setStopReasonError(undefined);
+    setClosingOutletError(undefined);
+    setBannerError(null);
+
+    if (trimmedReason.length < 3 || trimmedReason.length > 500) {
+      setStopReasonError("Alasan penghentian wajib 3–500 karakter.");
+      valid = false;
+    }
+
+    if (isLastActiveOutlet && !closingOutletId) {
+      setClosingOutletError(
+        "Pilih outlet pelaksana penukaran untuk masa tutup 30 hari.",
+      );
+      valid = false;
+    }
+
+    if (!valid) {
+      return;
+    }
+
+    if (!stopKeyRef.current) {
+      stopKeyRef.current = createIdempotencyKey();
+    }
+
+    setStopPending(true);
+    const res = await requestJson<StopOutletResult>(
+      `/api/v1/admin/outlets/${encodeURIComponent(activeStopRow.outlet.id)}/stop`,
+      {
+        method: "POST",
+        idempotencyKey: stopKeyRef.current,
+        body: {
+          reason: trimmedReason,
+          ...(isLastActiveOutlet ? { closing_outlet_id: closingOutletId } : {}),
+        },
+      },
+    );
+    setStopPending(false);
+
+    if (!res.ok) {
+      if (res.fields?.reason) {
+        setStopReasonError(res.fields.reason);
+      }
+      if (res.fields?.closing_outlet_id) {
+        setClosingOutletError(res.fields.closing_outlet_id);
+      }
+      setBannerError(res.message);
+      return;
+    }
+
+    const stoppedRow = activeStopRow;
+    stopKeyRef.current = "";
+    setActiveStopRow(null);
+    setStopReason("");
+
+    if (res.data.merchant_state === "closing" && res.data.redeem_until) {
+      setBannerSuccess(
+        `Outlet ${stoppedRow.outlet.name} dihentikan. Program ${stoppedRow.merchantName} masuk masa penukaran 30 hari hingga ${formatDateId(res.data.redeem_until, stoppedRow.outlet.timezone)}.`,
+      );
+    } else {
+      setBannerSuccess(
+        `Outlet ${stoppedRow.outlet.name} dihentikan. Cabang aktif lain pada ${stoppedRow.merchantName} tetap berjalan.`,
+      );
+    }
+
+    await fetchBillingData();
+  }
+
   function openPaymentEditor(row: OutletBillingRow): void {
     setActiveSubRow(null);
+    setActiveStopRow(null);
     setActivePayRow(row);
     setBannerError(null);
     setAmountError(undefined);
@@ -764,6 +889,128 @@ export function AdminBillingView({
         </section>
       ) : null}
 
+      {activeStopRow ? (
+        <section
+          role="alertdialog"
+          aria-labelledby="stop-outlet-heading"
+          className="rounded-[20px] border border-[var(--danger)] bg-[var(--surface)] p-5 sm:p-6"
+        >
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div className="flex flex-col gap-1">
+              <h2
+                id="stop-outlet-heading"
+                className="type-section-title text-[var(--text)]"
+              >
+                Hentikan outlet: {activeStopRow.outlet.name}
+              </h2>
+              <p className="type-caption text-[var(--secondary)]">
+                {activeStopRow.merchantName} ({activeStopRow.merchantSlug}) ·{" "}
+                {formatTimezoneLabel(activeStopRow.outlet.timezone)}
+              </p>
+            </div>
+
+            <Action
+              variant="ghost"
+              size="compact"
+              disabled={stopPending}
+              onClick={() => setActiveStopRow(null)}
+            >
+              <span>Tutup</span>
+            </Action>
+          </div>
+
+          {isLastActiveOutlet ? (
+            <div className="mb-4 rounded-[14px] border border-[var(--focus)] bg-[var(--canvas)] p-4 text-[14px] leading-[20px] text-[var(--text)]">
+              <p className="font-bold">
+                Ini adalah outlet aktif terakhir pada {activeStopRow.merchantName}.
+              </p>
+              <p className="mt-1 text-[var(--secondary)]">
+                Penghentian ini memulai masa penukaran 30 hari (720 jam) tanpa
+                perolehan baru. Seluruh kartu akan diarsipkan pada{" "}
+                <strong className="font-semibold text-[var(--text)]">
+                  {formatDateId(
+                    archivePreviewIso,
+                    activeStopRow.outlet.timezone,
+                  )}
+                </strong>
+                .
+              </p>
+            </div>
+          ) : (
+            <p className="mb-4 text-[14px] leading-[20px] text-[var(--secondary)]">
+              Cabang aktif lain pada {activeStopRow.merchantName} tetap melayani
+              pelanggan seperti biasa.
+            </p>
+          )}
+
+          <form
+            noValidate
+            onSubmit={(event) => void handleStopOutlet(event)}
+            className="grid grid-cols-1 gap-4 lg:grid-cols-12"
+          >
+            {isLastActiveOutlet ? (
+              <div className="lg:col-span-5">
+                <SelectField
+                  id="stop-closing-outlet"
+                  label="Outlet pelaksana penukaran"
+                  value={closingOutletId}
+                  error={closingOutletError}
+                  options={stopMerchantOutlets.map((outlet) => ({
+                    value: outlet.id,
+                    label: outlet.name,
+                  }))}
+                  onChange={(event) => {
+                    stopKeyRef.current = "";
+                    setClosingOutletId(event.target.value);
+                    if (closingOutletError) {
+                      setClosingOutletError(undefined);
+                    }
+                  }}
+                />
+              </div>
+            ) : null}
+
+            <div className={isLastActiveOutlet ? "lg:col-span-7" : "lg:col-span-12"}>
+              <Field
+                id="stop-outlet-reason"
+                label="Alasan penghentian"
+                placeholder="Contoh: Langganan berakhir sesuai permintaan pemilik"
+                value={stopReason}
+                error={stopReasonError}
+                onChange={(event) => {
+                  stopKeyRef.current = "";
+                  setStopReason(event.target.value);
+                  if (stopReasonError) {
+                    setStopReasonError(undefined);
+                  }
+                }}
+              />
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-3 lg:col-span-12">
+              <Action
+                variant="secondary"
+                size="compact"
+                disabled={stopPending}
+                onClick={() => setActiveStopRow(null)}
+              >
+                <span>Batal</span>
+              </Action>
+              <Action
+                type="submit"
+                variant="danger"
+                size="compact"
+                pending={stopPending}
+                pendingLabel="Menghentikan…"
+              >
+                <ProhibitIcon size={18} weight="regular" aria-hidden="true" />
+                <span>Konfirmasi hentikan outlet</span>
+              </Action>
+            </div>
+          </form>
+        </section>
+      ) : null}
+
       <AsyncRegion
         status={loadState}
         loadingLabel="Memuat daftar outlet dan langganan"
@@ -928,6 +1175,20 @@ export function AdminBillingView({
                               />
                               <span>Catat pembayaran</span>
                             </Action>
+                            {row.outlet.state === "active" ? (
+                              <Action
+                                variant="danger"
+                                size="compact"
+                                onClick={() => openStopEditor(row)}
+                              >
+                                <ProhibitIcon
+                                  size={18}
+                                  weight="regular"
+                                  aria-hidden="true"
+                                />
+                                <span>Hentikan outlet</span>
+                              </Action>
+                            ) : null}
                           </div>
                         </td>
                       </tr>
@@ -1053,6 +1314,20 @@ export function AdminBillingView({
                         />
                         <span>Catat pembayaran</span>
                       </Action>
+                      {row.outlet.state === "active" ? (
+                        <Action
+                          variant="danger"
+                          size="compact"
+                          onClick={() => openStopEditor(row)}
+                        >
+                          <ProhibitIcon
+                            size={18}
+                            weight="regular"
+                            aria-hidden="true"
+                          />
+                          <span>Hentikan outlet</span>
+                        </Action>
+                      ) : null}
                     </div>
                   </article>
                 );

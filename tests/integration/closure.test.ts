@@ -301,10 +301,13 @@ describe("Integrasi penutupan program 720 jam & rekonsiliasi saldo (T8.3)", () =
     if (outletErr || !outlets || outlets.length < 2) {
       throw new Error(`Gagal buat outlets: ${outletErr?.message}`);
     }
-    outletAId =
-      outlets.find((o) => o.name === "Cabang Utama")?.id ?? outlets[0].id;
-    outletBId =
-      outlets.find((o) => o.name === "Cabang Penutupan")?.id ?? outlets[1].id;
+    const foundA = outlets.find((o) => o.name === "Cabang Utama")?.id ?? outlets[0]?.id;
+    const foundB = outlets.find((o) => o.name === "Cabang Penutupan")?.id ?? outlets[1]?.id;
+    if (!foundA || !foundB) {
+      throw new Error("ID outlet uji tidak ditemukan setelah insert.");
+    }
+    outletAId = foundA;
+    outletBId = foundB;
     foreignOutletId = "30000000-0000-4000-8000-000000000003";
 
     const { error: staffErr } = await service.from("staff").insert([
