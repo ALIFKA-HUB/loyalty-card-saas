@@ -136,11 +136,11 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS]
 - **Masukan** dari Outlet aktif T3.1, kontrak /programs dan /merchants/:id/logo.
 - **Keluaran** berupa `previewEarn(rule: Rule, purchase: Purchase): number, publishProgram(actor: Actor, id: UUID, version: number): Promise<Program>`.
 
-- [ ] Tulis tes receiptThreeIsOne, itemsThreeIsThree, points27000IsFive, zeroStepRejected, noRewardBlocksPublish, staleVersion, crossMerchantLogoDenied.
-- [ ] Jalankan `pnpm test src/features/merchants/program.test.ts` untuk membuktikan kegagalan awal. Simulasi kelipatan salah atau publikasi tanpa hadiah diterima.
-- [ ] Implementasikan program, rewards dan bucket privat logo, draf empat langkah serta review, simulasi dan aktivasi. Terbitkan QR cetak ke /join/:slug. Sediakan endpoint konfigurasi dan profil publik terbatas.
-- [ ] Ulangi tes sasaran bersama `pnpm test:integration tests/integration/program.test.ts`. Pastikan refresh mempertahankan draf. Program valid dapat diambil sebagai profil publik tanpa data staf.
-- [ ] Periksa diff dan simpan commit `feat: configure and publish a loyalty program`.
+- [x] Tulis tes receiptThreeIsOne, itemsThreeIsThree, points27000IsFive, zeroStepRejected, noRewardBlocksPublish, staleVersion, crossMerchantLogoDenied.
+- [x] Jalankan `pnpm test src/features/merchants/program.test.ts` untuk membuktikan kegagalan awal. Simulasi kelipatan salah atau publikasi tanpa hadiah diterima.
+- [x] Implementasikan program, rewards dan bucket privat logo, draf empat langkah serta review, simulasi dan aktivasi. Terbitkan QR cetak ke /join/:slug. Sediakan endpoint konfigurasi dan profil publik terbatas.
+- [x] Ulangi tes sasaran bersama `pnpm test:integration tests/integration/program.test.ts`. Pastikan refresh mempertahankan draf. Program valid dapat diambil sebagai profil publik tanpa data staf.
+- [x] Periksa diff dan simpan commit `feat: configure and publish a loyalty program`.
 
 ## Fase 4. Dompet dan perpindahan akun
 

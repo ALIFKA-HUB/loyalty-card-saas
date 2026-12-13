@@ -165,3 +165,83 @@ export async function requestJson<T>(
     requestId,
   };
 }
+
+export async function requestFormData<T>(
+  url: string,
+  formData: FormData,
+  options: {
+    idempotencyKey: string;
+    signal?: AbortSignal;
+  },
+): Promise<ApiResult<T>> {
+  const headers = new Headers();
+  headers.set("Accept", "application/json");
+  headers.set("Idempotency-Key", options.idempotencyKey);
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers,
+      body: formData,
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: options.signal,
+    });
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      code: "STATUS_UNKNOWN",
+      message:
+        "Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.",
+      retryable: true,
+    };
+  }
+
+  let parsedBody: unknown = null;
+  try {
+    parsedBody = await response.json();
+  } catch {
+    parsedBody = null;
+  }
+
+  const requestId =
+    isRecord(parsedBody) && typeof parsedBody.request_id === "string"
+      ? parsedBody.request_id
+      : undefined;
+
+  if (!response.ok) {
+    const mapped = readErrorMessage(
+      parsedBody,
+      "Gagal mengunggah berkas. Pastikan format PNG/WebP maksimal 2 MiB.",
+    );
+    return {
+      ok: false,
+      status: response.status,
+      code: mapped.code,
+      message: mapped.message,
+      retryable: mapped.retryable,
+      fields: mapped.fields,
+      requestId,
+    };
+  }
+
+  if (!isRecord(parsedBody) || !("data" in parsedBody)) {
+    return {
+      ok: false,
+      status: response.status,
+      code: "INTERNAL_ERROR",
+      message: "Respons server tidak lengkap. Coba lagi.",
+      retryable: true,
+      requestId,
+    };
+  }
+
+  return {
+    ok: true,
+    status: response.status,
+    data: parsedBody.data as T,
+    requestId,
+  };
+}
