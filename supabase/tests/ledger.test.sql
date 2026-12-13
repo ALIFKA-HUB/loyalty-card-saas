@@ -27,7 +27,9 @@ VALUES (
   now()
 )
 ON CONFLICT (merchant_id) DO UPDATE
-SET published_at = COALESCE(public.programs.published_at, EXCLUDED.published_at);
+SET mode = 'stamp_item',
+    step_idr = NULL,
+    published_at = COALESCE(public.programs.published_at, EXCLUDED.published_at);
 
 INSERT INTO public.memberships (id, wallet_id, merchant_id, program_id, balance)
 SELECT
@@ -80,38 +82,42 @@ SELECT throws_ok(
   'ledger_entries: rejects both transaction_id and merge_id NULL (23514)'
 );
 
--- 4. Siapkan scan claimed untuk kasir Kemang
+SELECT throws_ok(
+  $$
+    INSERT INTO public.ledger_entries (membership_id, transaction_id, merge_id, kind, delta, balance_after, sequence)
+    VALUES (
+      'd5000000-0000-4000-8000-000000000001'::uuid,
+      gen_random_uuid(),
+      'e5000000-0000-4000-8000-000000000001'::uuid,
+      'earn',
+      1,
+      10,
+      2
+    )
+  $$,
+  '23514',
+  NULL,
+  'ledger_entries: rejects both transaction_id and merge_id populated (23514)'
+);
+
+-- 4. Siapkan scan #1 claimed untuk kasir Kemang
 INSERT INTO public.scan_sessions (
   id, merchant_id, membership_id, purpose, token_hash, code_hash,
   state, expires_at, claimed_by, outlet_id, claim_until
 )
-VALUES
-  (
-    'f5000000-0000-4000-8000-000000000001'::uuid,
-    '20000000-0000-4000-8000-000000000001'::uuid,
-    'd5000000-0000-4000-8000-000000000001'::uuid,
-    'earn',
-    '\xa100000000000000000000000000000000000000000000000000000000000001'::bytea,
-    '\xb100000000000000000000000000000000000000000000000000000000000001'::bytea,
-    'claimed',
-    now() + interval '90 seconds',
-    '10000000-0000-4000-8000-000000000003'::uuid,
-    '30000000-0000-4000-8000-000000000001'::uuid,
-    now() + interval '120 seconds'
-  ),
-  (
-    'f5000000-0000-4000-8000-000000000002'::uuid,
-    '20000000-0000-4000-8000-000000000001'::uuid,
-    'd5000000-0000-4000-8000-000000000001'::uuid,
-    'earn',
-    '\xa200000000000000000000000000000000000000000000000000000000000002'::bytea,
-    '\xb200000000000000000000000000000000000000000000000000000000000002'::bytea,
-    'claimed',
-    now() + interval '90 seconds',
-    '10000000-0000-4000-8000-000000000003'::uuid,
-    '30000000-0000-4000-8000-000000000001'::uuid,
-    now() + interval '120 seconds'
-  );
+VALUES (
+  'f5000000-0000-4000-8000-000000000001'::uuid,
+  '20000000-0000-4000-8000-000000000001'::uuid,
+  'd5000000-0000-4000-8000-000000000001'::uuid,
+  'earn',
+  '\xa100000000000000000000000000000000000000000000000000000000000001'::bytea,
+  '\xb100000000000000000000000000000000000000000000000000000000000001'::bytea,
+  'claimed',
+  now() + interval '90 seconds',
+  '10000000-0000-4000-8000-000000000003'::uuid,
+  '30000000-0000-4000-8000-000000000001'::uuid,
+  now() + interval '120 seconds'
+);
 
 -- 5 & 6. Commit kasir Kemang (9 + 3 = 12) lalu retry identik mengembalikan transaction_id sama
 SELECT set_config(
@@ -155,7 +161,29 @@ SELECT is(
   'idempotentRetry: two identical commits return identical transaction_id'
 );
 
--- 7. Kegagalan duplikat struk pada scan kedua mengembalikan 409 dan mempertahankan saldo 12
+-- 7. Siapkan scan #2 (setelah scan #1 committed) lalu uji duplikat struk mengembalikan 409 dan saldo tetap 12
+RESET ROLE;
+
+INSERT INTO public.scan_sessions (
+  id, merchant_id, membership_id, purpose, token_hash, code_hash,
+  state, expires_at, claimed_by, outlet_id, claim_until
+)
+VALUES (
+  'f5000000-0000-4000-8000-000000000002'::uuid,
+  '20000000-0000-4000-8000-000000000001'::uuid,
+  'd5000000-0000-4000-8000-000000000001'::uuid,
+  'earn',
+  '\xa200000000000000000000000000000000000000000000000000000000000002'::bytea,
+  '\xb200000000000000000000000000000000000000000000000000000000000002'::bytea,
+  'claimed',
+  now() + interval '90 seconds',
+  '10000000-0000-4000-8000-000000000003'::uuid,
+  '30000000-0000-4000-8000-000000000001'::uuid,
+  now() + interval '120 seconds'
+);
+
+SET LOCAL ROLE authenticated;
+
 SELECT is(
   (
     public.rpc_tx_commit_sale(
@@ -192,10 +220,16 @@ SELECT is(
   'coexistence: both transfer_in and earn entries exist validly'
 );
 
--- Injeksi kegagalan transaksi sebelum commit (SAVEPOINT rollback) menjaga saldo awal tetap 12
-SAVEPOINT inject_failure_sp;
-UPDATE public.memberships SET balance = 99 WHERE id = 'd5000000-0000-4000-8000-000000000001'::uuid;
-ROLLBACK TO SAVEPOINT inject_failure_sp;
+-- Injeksi kegagalan transaksi sebelum commit (subtransaksi rollback) menjaga saldo awal tetap 12
+DO $test$
+BEGIN
+  UPDATE public.memberships SET balance = 99 WHERE id = 'd5000000-0000-4000-8000-000000000001'::uuid;
+  RAISE EXCEPTION 'injected_failure_before_commit';
+EXCEPTION
+  WHEN OTHERS THEN
+    NULL;
+END
+$test$;
 
 SELECT is(
   (SELECT balance FROM public.memberships WHERE id = 'd5000000-0000-4000-8000-000000000001'::uuid),
