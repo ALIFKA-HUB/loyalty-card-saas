@@ -167,6 +167,75 @@ export type Database = {
           },
         ]
       }
+      memberships: {
+        Row: {
+          balance: number
+          created_at: string
+          id: string
+          last_activity_at: string
+          merchant_id: string
+          merged_into_id: string | null
+          program_id: string
+          updated_at: string
+          version: number
+          wallet_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          balance?: number
+          created_at?: string
+          id?: string
+          last_activity_at?: string
+          merchant_id: string
+          merged_into_id?: string | null
+          program_id: string
+          updated_at?: string
+          version?: number
+          wallet_id: string
+        }
+        Update: {
+          balance?: number
+          created_at?: string
+          id?: string
+          last_activity_at?: string
+          merchant_id?: string
+          merged_into_id?: string | null
+          program_id?: string
+          updated_at?: string
+          version?: number
+          wallet_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "memberships_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: false
+            referencedRelation: "merchants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "memberships_merged_into_id_fkey"
+            columns: ["merged_into_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "memberships_program_merchant_fkey"
+            columns: ["merchant_id", "program_id"]
+            isOneToOne: false
+            referencedRelation: "programs"
+            referencedColumns: ["merchant_id", "id"]
+          },
+          {
+            foreignKeyName: "memberships_wallet_id_fkey"
+            columns: ["wallet_id"]
+            isOneToOne: false
+            referencedRelation: "wallets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       merchants: {
         Row: {
           closing_at: string | null
@@ -568,6 +637,7 @@ export type Database = {
     }
     Functions: {
       _build_program_detail: { Args: { p_program_id: string }; Returns: Json }
+      _build_wallet_card: { Args: { p_membership_id: string }; Returns: Json }
       _idempotency_lookup: {
         Args: {
           p_action: string
@@ -768,6 +838,17 @@ export type Database = {
         }
         Returns: Json
       }
+      rpc_wallet_get_card: { Args: { p_membership_id: string }; Returns: Json }
+      rpc_wallet_join_card: {
+        Args: {
+          p_idempotency_key?: string
+          p_request_hash?: string
+          p_request_id?: string
+          p_slug: string
+        }
+        Returns: Json
+      }
+      rpc_wallet_list_cards: { Args: Record<PropertyKey, never>; Returns: Json }
     }
     Enums: {
       [_ in never]: never
