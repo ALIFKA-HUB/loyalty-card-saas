@@ -282,7 +282,7 @@ describe("T6.2 combined redemption and earn atomic commit", () => {
 
   afterAll(async () => {
     try {
-      await server?.close();
+      await server?.stop();
 
       if (createdMerchantIds.length > 0) {
         const { data: memberships } = await untyped
@@ -496,6 +496,16 @@ describe("T6.2 combined redemption and earn atomic commit", () => {
     expect(((await dupRes.json()) as ApiError).error.code).toBe(
       "RECEIPT_DUPLICATE",
     );
+
+    await fetch(`${server!.url}/api/v1/scan-sessions/${dupScanId}/cancel`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: TEST_ORIGIN,
+        Cookie: customer2.cookieHeader,
+      },
+      body: JSON.stringify({}),
+    });
   });
 
   it("combined12Minus10Plus2Is4: debits reward first then credits paid items atomically", async () => {
@@ -623,6 +633,16 @@ describe("T6.2 combined redemption and earn atomic commit", () => {
       .eq("id", customer1CardId)
       .single();
     expect(card?.balance).toBe(9);
+
+    await fetch(`${server!.url}/api/v1/scan-sessions/${scanId}/cancel`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: TEST_ORIGIN,
+        Cookie: customer1.cookieHeader,
+      },
+      body: JSON.stringify({}),
+    });
   });
 
   it("stalePrice and disabledReward block commit with 409 REWARD_CHANGED without debiting", async () => {
@@ -664,6 +684,16 @@ describe("T6.2 combined redemption and earn atomic commit", () => {
       "REWARD_CHANGED",
     );
 
+    await fetch(`${server!.url}/api/v1/scan-sessions/${staleScanId}/cancel`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: TEST_ORIGIN,
+        Cookie: customer1.cookieHeader,
+      },
+      body: JSON.stringify({}),
+    });
+
     // 2. disabledReward: hadiah dinonaktifkan setelah QR diklaim
     const disabledScanId = await issueAndClaimRedeemScan(
       customer1,
@@ -695,6 +725,16 @@ describe("T6.2 combined redemption and earn atomic commit", () => {
     expect(((await disabledRes.json()) as ApiError).error.code).toBe(
       "REWARD_CHANGED",
     );
+
+    await fetch(`${server!.url}/api/v1/scan-sessions/${disabledScanId}/cancel`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: TEST_ORIGIN,
+        Cookie: customer1.cookieHeader,
+      },
+      body: JSON.stringify({}),
+    });
 
     const { data: card } = await service
       .from("memberships")
