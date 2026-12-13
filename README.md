@@ -2,7 +2,7 @@
 
 Dompet kartu loyalty berbasis web untuk kedai kopi dan minuman di Indonesia. Pelanggan mengumpulkan stamp atau poin lintas cabang, kasir memindai QR, dan pemilik mengukur pembelian ulang selama 30 hari.
 
-**Status proyek — paket perencanaan v1.** Folder ini berisi enam dokumen Markdown. Belum ada aplikasi, package.json, lockfile, migrasi atau server yang dapat dijalankan. Untuk membaca dokumen, cukup gunakan editor Markdown yang mendukung Mermaid.
+**Status proyek — Implementasi Fase 1–9.1 selesai (siap uji perangkat fisik & keputusan pilot).** Aplikasi Next.js 16 App Router, skema & RPC PostgreSQL/Supabase, tes unit/DB/integrasi/E2E (Chromium & WebKit), serta workflow CI telah terpasang dan terverifikasi pada staging. Daftar periksa perangkat fisik, cadangan/pemulihan, dan keputusan rilis pilot berada di bagian akhir [PLAN.md](PLAN.md) (T9.2).
 
 ## Mulai dari sini
 
@@ -18,17 +18,17 @@ Dompet kartu loyalty berbasis web untuk kedai kopi dan minuman di Indonesia. Pel
 
 Seorang pelanggan memindai QR pendaftaran Kopi Sela dan mengambil kartu tamu. Kasir memindai QR kartu itu lalu mencatat struk. Setelah transaksi tersimpan, cap baru muncul pada kartu. Pelanggan masuk dengan Google atau kode email untuk menyimpan seluruh dompet. Ketika saldonya cukup, pelanggan memilih hadiah dan menunjukkan QR penukaran di cabang mana pun dari Kopi Sela.
 
-## Penyiapan lokal setelah scaffold tersedia
+## Penyiapan lokal dan staging
 
-Panduan berikut berlaku ketika fase terkait di [PLAN.md](PLAN.md) sudah menghasilkan berkas proyek. Untuk memulai dari folder dokumentasi ini, ikuti fase 1 dahulu. Jalankan perintah dari root repo yang memuat package.json.
+Panduan berikut telah diverifikasi terhadap repositori terimplementasi (Fase 1–9.1). Jalankan perintah dari root repo yang memuat `package.json`.
 
 ### Prasyarat
 
-- Git, Node.js 24 LTS dan pnpm 11 sesuai versi yang dikunci proyek.
-- Docker Desktop aktif atau runtime kompatibel untuk layanan Supabase lokal di Windows. Pastikan virtualisasi dan engine Linux containers berfungsi.
+- Git, Node.js 24 LTS dan pnpm 11 sesuai versi yang dikunci di `package.json` (`pnpm@11.29.1`).
+- Docker Desktop aktif (opsional bila menjalankan Supabase lokal) **atau** proyek Supabase Staging Cloud yang sudah ter-link (`pnpm exec supabase link --project-ref <ref>`). Bila Docker lokal tidak berjalan, `pnpm db:types` dan `pnpm test:db` (`scripts/db-test.mjs`) otomatis mengarah ke proyek Supabase remote yang sedang ter-link.
 - Supabase CLI sebagai dev dependency proyek. Tidak perlu instalasi global.
-- Browser modern. Sediakan Android kelas menengah dan iPhone untuk uji QR serta 3D.
-- Google OAuth client untuk menguji login Google. Jalur OTP email lokal memakai kotak surat uji Supabase.
+- Browser Playwright (`pnpm exec playwright install chromium webkit`) untuk E2E otomatis, serta perangkat Android (Chrome) dan iPhone (Safari) untuk uji QR kamera dan 3D fisik T9.2.
+- Google OAuth client bila menguji login Google. Jalur OTP email lokal memakai kotak surat uji Supabase.
 
 Periksa alat yang tersedia di PowerShell.
 
@@ -77,19 +77,17 @@ node -p "require('node:crypto').randomBytes(32).toString('base64url')"
 
 Jauhkan `.env.local`, environment proses CLI dan token dari Git. Template hanya berisi nama variabel atau placeholder. Aplikasi menggunakan JWT pengguna untuk RPC terbatas. Kunci service role tidak diperlukan pada browser maupun jalur transaksi normal.
 
-### 3. Konfigurasi Auth dan data uji
+### 3. Sinkronisasi migrasi, Auth, dan data uji
 
-- Fase 2 menyiapkan anonymous sign-ins dan template OTP email yang menampilkan `{{ .Token }}`. Buka kotak surat lokal dari output status untuk menerima kode tanpa email nyata.
-- Untuk Google, gunakan callback Supabase `<SUPABASE_URL>/auth/v1/callback` pada konfigurasi OAuth. Daftarkan `<APP_URL>/auth/callback` di daftar redirect Auth yang diizinkan. Setel variabel Google sebelum menjalankan layanan dan mulai ulang stack lokal setelah mengubah konfigurasi.
-- Template konfigurasi menyediakan jalur OTP tanpa Google. Gunakan fixture pengembangan untuk akun admin, pemilik, kasir dan pelanggan uji. Email memakai domain `example.test` dan data sintetis.
-- Untuk mengulang setup database dari nol pada **database lokal sekali pakai** saja, periksa proyek yang sedang aktif terlebih dahulu. Reset menghapus data lokal yang ada.
+- Untuk lingkungan lokal dengan Docker: `pnpm exec supabase db reset --local && pnpm db:types`.
+- Untuk Supabase Staging Cloud (tanpa Docker): dorong migrasi baru dan buat ulang tipe TypeScript ke `src/shared/supabase/database.types.ts` (UTF-8):
 
 ```powershell
-pnpm exec supabase db reset --local
+pnpm exec supabase db push --remote --yes
 pnpm db:types
 ```
 
-Jangan mereset database staging atau produksi. Jangan menjalankan reset pada data lokal yang masih diperlukan.
+Jangan mereset database staging atau produksi. Data uji menggunakan domain sintetis `example.test`.
 
 ### 4. Jalankan aplikasi
 
@@ -101,9 +99,10 @@ Buka [dompet](http://localhost:3000/wallet), [kasir](http://localhost:3000/cashi
 
 Untuk uji lintas HP gunakan deployment staging HTTPS atau jaringan uji HTTPS dengan aplikasi dan API Supabase yang dapat dijangkau kedua perangkat. `localhost` pada HP mengarah ke HP itu sendiri. Sesuaikan URL callback dan origin. Hindari mengekspos Studio, layanan email uji, database, atau kunci privat ke internet.
 
-### 5. Verifikasi
+### 5. Verifikasi otomatis yang terbukti berfungsi
 
 ```powershell
+pnpm install --frozen-lockfile
 pnpm lint
 pnpm typecheck
 pnpm test
@@ -114,7 +113,29 @@ pnpm test:e2e
 pnpm build
 ```
 
-Jalankan `pnpm start` untuk memeriksa build produksi lokal setelah menghentikan dev server di port yang sama. Untuk selesai, hentikan server dengan Ctrl+C lalu jalankan `pnpm exec supabase stop`.
+Jalankan `pnpm start` untuk memeriksa build produksi lokal setelah menghentikan dev server di port yang sama. Untuk selesai di lingkungan Docker lokal, jalankan `pnpm exec supabase stop`.
+
+### Catatan Verifikasi Otomatis Pra-Pilot (Fase 9, 2026-12-13)
+
+Lingkungan uji: Windows (PowerShell), Node.js 24 LTS, pnpm 11.29.1, Supabase Staging Cloud (`loyalty-card-saas-staging`), tanpa PII pelanggan nyata.
+
+| Gerbang | Perintah | Hasil Aktual |
+|---|---|---|
+| Lockfile | `pnpm install --frozen-lockfile` | Lulus (exit 0) |
+| Lint | `pnpm lint` (`eslint . --max-warnings=0`) | Lulus (0 error, 0 warning) |
+| Typecheck | `pnpm typecheck` (`tsc --noEmit`) | Lulus (0 error) |
+| Unit | `pnpm test` (`vitest run --project unit`) | Lulus (18 file, 62 tes) |
+| Database | `pnpm test:db` (`node scripts/db-test.mjs` -> staging) | Lulus (11 berkas pgTAP, 160 asersi) |
+| Integrasi T8.3 | `pnpm test:integration tests/integration/closure.test.ts` | Lulus (6/6 tes) |
+| E2E Regresi & A11y | `pnpm test:e2e tests/e2e/two-screen.spec.ts tests/e2e/accessibility.spec.ts` | Lulus (16/16 pada Chromium & WebKit; 0 `critical`/`serious` axe-core pada 320x640) |
+| Build | `pnpm build` (`next build`) | Lulus (exit 0) |
+
+**Item manual pra-pilot yang masih terbuka (belum dijalankan secara fisik):**
+- Checkout bersih pada Docker/Supabase lokal (pemetaan `verifyOtp` email lokal).
+- Uji perangkat fisik Android (Chrome) dan iPhone (Safari): scan kamera nyata, pantulan layar, izin ditolak, OTP/Google nyata, serta pembatalan QR berurutan.
+- Profil performa 3D/animasi (>= 30 fps) dan uji zoom 200% + screen reader pada perangkat fisik sasaran.
+- Uji pemulihan cadangan data sintetis pada staging terpisah serta verifikasi kompatibilitas mundur skema.
+- Konfirmasi tarif outlet, masa uji, penanggung jawab penukaran akhir, pemberitahuan privasi, retensi, dan aktivasi outlet undangan pertama.
 
 **Uji cepat dua layar.** Masuk sebagai kasir pada outlet Kemang. Buka `/join/kopi-sela` di profil pelanggan, ambil kartu dan tunjukkan QR. Catat dua item berbayar dengan nomor struk baru. Pastikan kedua layar menunjukkan hasil yang sama. Coba gunakan kode yang sama lagi dan pastikan saldo tidak berubah.
 
