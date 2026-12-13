@@ -208,12 +208,12 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS.
 - **Tes:** `tests/e2e/rewards.spec.ts`.
 - **Masukan:** Card dan Reward `T3–4`, `issueScan` `T5.1`.
 - **Keluaran:** `groupRewards(balance: number, rewards: Reward[]): RewardGroups`, `requestRedemption(actor: Actor, input: RewardSelection): Promise<IssuedScan>`.
-- [ ] Buat branch `feat/t6-1-reward-catalog-consent-qr` dari `main`.
-- [ ] Tulis tes `availableFirst` menempatkan 5 dan 10 di kelompok siap, 15 kurang 3 untuk saldo 12. `guestMustVerify`, `cancelKeepsBalance` dan `staleCostNeedsConsent`.
-- [ ] Jalankan `pnpm test:e2e tests/e2e/rewards.spec.ts` untuk membuktikan kegagalan awal. Tamu dapat membuat QR hadiah atau saldo berubah sebelum kasir mengonfirmasi. Simpan atomic commit `test(rewards): add reward catalog grouping and redemption consent e2e tests` dengan komentar detail.
-- [ ] Tambahkan `C5–C6`, pratinjau biaya, kembali ke hadiah sesudah login, dan snapshot versi saat QR dibuat. Batalkan QR anggota ketika beralih jenis.
-- [ ] Ulangi tes sasaran bersama `pnpm test:integration tests/integration/scan.test.ts`. Pastikan QR hadiah memiliki tujuan khusus, QR earn tidak dapat digunakan untuk mendebit saldo.
-- [ ] Periksa diff, simpan atomic commit `feat(wallet): implement reward catalog grouping and cost-snapshotted redemption QR`, `feat(ui): add customer reward catalog C5 and redemption consent screens C6`, serta `docs(plan): mark T6.1 reward catalog and consent QR complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
+- [x] Buat branch `feat/t6-1-reward-catalog-consent-qr` dari `main`.
+- [x] Tulis tes `availableFirst` menempatkan 5 dan 10 di kelompok siap, 15 kurang 3 untuk saldo 12. `guestMustVerify`, `cancelKeepsBalance` dan `staleCostNeedsConsent`.
+- [x] Jalankan `pnpm test:e2e tests/e2e/rewards.spec.ts` untuk membuktikan kegagalan awal. Tamu dapat membuat QR hadiah atau saldo berubah sebelum kasir mengonfirmasi. Simpan atomic commit `test(rewards): add reward catalog grouping and redemption consent e2e tests` dengan komentar detail.
+- [x] Tambahkan `C5–C6`, pratinjau biaya, kembali ke hadiah sesudah login, dan snapshot versi saat QR dibuat. Batalkan QR anggota ketika beralih jenis.
+- [x] Ulangi tes sasaran bersama `pnpm test:integration tests/integration/scan.test.ts`. Pastikan QR hadiah memiliki tujuan khusus, QR earn tidak dapat digunakan untuk mendebit saldo.
+- [x] Periksa diff, simpan atomic commit `feat(wallet): implement reward catalog grouping and cost-snapshotted redemption QR`, `feat(ui): add customer reward catalog C5 and redemption consent screens C6`, serta `docs(plan): mark T6.1 reward catalog and consent QR complete` dengan komentar detail, lalu buka PR (`gh pr create`) dan merge ke `main` (`gh pr merge --merge --delete-branch`).
 
 ### T6.2. Commit gabungan
 - **Berkas:** `supabase/migrations/20261213000800_redeem.sql`, `src/features/checkout/commit.ts`, `src/app/(staff)/cashier/[scan]/page.tsx`.
