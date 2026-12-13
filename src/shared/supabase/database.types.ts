@@ -1050,6 +1050,20 @@ export type Database = {
     Functions: {
       _build_program_detail: { Args: { p_program_id: string }; Returns: Json }
       _build_wallet_card: { Args: { p_membership_id: string }; Returns: Json }
+      _cohort_membership_outcomes: {
+        Args: { p_merchant_id?: string }
+        Returns: {
+          day0: string
+          final_membership_id: string
+          first_occurred_at: string
+          first_outlet_id: string
+          first_outlet_tz: string
+          has_returned: boolean
+          is_matured: boolean
+          merchant_id: string
+          ready_at: string
+        }[]
+      }
       _compute_merge_snapshot: {
         Args: { p_guest_wallet_id: string; p_target_wallet_id: string }
         Returns: Json
@@ -1116,6 +1130,7 @@ export type Database = {
         }
         Returns: Json
       }
+      rpc_admin_pilot_cohort: { Args: { p_cohort?: number }; Returns: Json }
       rpc_admin_record_payment: {
         Args: {
           p_amount_idr: number
@@ -1233,6 +1248,10 @@ export type Database = {
           p_receipt?: string
           p_to?: string
         }
+        Returns: Json
+      }
+      rpc_owner_merchant_report: {
+        Args: { p_merchant_id: string; p_month?: string; p_outlet_id?: string }
         Returns: Json
       }
       rpc_owner_publish_program: {

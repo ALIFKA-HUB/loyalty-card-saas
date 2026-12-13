@@ -5,6 +5,9 @@ SET LOCAL search_path = extensions, public, auth;
 SELECT plan(10);
 
 -- 1. Zero direct SELECT privileges on any helper views/tables; RPCs enforce auth.
+SELECT set_config('request.jwt.claims', '{}', true);
+SET LOCAL ROLE authenticated;
+
 SELECT throws_ok(
   $$
     SELECT public.rpc_admin_pilot_cohort(1)
@@ -13,6 +16,8 @@ SELECT throws_ok(
   NULL,
   'rpc_admin_pilot_cohort: exists and denies unauthenticated caller'
 );
+
+RESET ROLE;
 
 -- 2. Siapkan 2 outlet pada merchant seed (Kemang Asia/Jakarta + cabang kedua Asia/Jayapura) & program terbit
 INSERT INTO public.programs (id, merchant_id, mode, step_idr, terms, published_at)
@@ -82,12 +87,12 @@ BEGIN
         ('20000000-0000-4000-8000-000000000001'::uuid, '30000000-0000-4000-8000-000000000001'::uuid, v_mid, '10000000-0000-4000-8000-000000000003'::uuid, 'sale', 'C-1-B', '2026-10-01', '2026-10-01 17:00:00+07'::timestamptz, true, 1, 0, '{}'::jsonb),
         ('20000000-0000-4000-8000-000000000001'::uuid, '30000000-0000-4000-8000-000000000001'::uuid, v_mid, '10000000-0000-4000-8000-000000000003'::uuid, 'sale', 'C-1-C', '2026-11-01', '2026-11-01 01:00:00+07'::timestamptz, true, 1, 0, '{}'::jsonb);
 
-    -- Anggota #2: crossBranchAndTimezone -> beli pertama 1 Okt 23:30 WIB (16:30 UTC), kedua di Jayapura 2 Okt 01:30 WIT (masih 1 Okt 23:30 WIB -> Day 0!), ketiga 31 Okt 23:55 WIB (Day 30!) -> returned = true
+    -- Anggota #2: crossBranchAndTimezone -> beli pertama 1 Okt 23:30 WIB (16:30 UTC), kedua di Jayapura 2 Okt 01:45 WIT (masih 1 Okt 23:45 WIB -> Day 0!), ketiga 31 Okt 23:55 WIB (Day 30!) -> returned = true
     ELSIF v_i = 2 THEN
       INSERT INTO public.transactions (merchant_id, outlet_id, membership_id, actor_id, kind, receipt, business_date, occurred_at, paid, earned, spent, snapshot)
       VALUES
         ('20000000-0000-4000-8000-000000000001'::uuid, '30000000-0000-4000-8000-000000000001'::uuid, v_mid, '10000000-0000-4000-8000-000000000003'::uuid, 'sale', 'C-2-A', '2026-10-01', '2026-10-01 23:30:00+07'::timestamptz, true, 1, 0, '{}'::jsonb),
-        ('20000000-0000-4000-8000-000000000001'::uuid, '39000000-0000-4000-8000-000000000002'::uuid, v_mid, '10000000-0000-4000-8000-000000000003'::uuid, 'sale', 'C-2-B', '2026-10-02', '2026-10-02 01:30:00+09'::timestamptz, true, 1, 0, '{}'::jsonb),
+        ('20000000-0000-4000-8000-000000000001'::uuid, '39000000-0000-4000-8000-000000000002'::uuid, v_mid, '10000000-0000-4000-8000-000000000003'::uuid, 'sale', 'C-2-B', '2026-10-02', '2026-10-02 01:45:00+09'::timestamptz, true, 1, 0, '{}'::jsonb),
         ('20000000-0000-4000-8000-000000000001'::uuid, '30000000-0000-4000-8000-000000000001'::uuid, v_mid, '10000000-0000-4000-8000-000000000003'::uuid, 'sale', 'C-2-C', '2026-10-31', '2026-10-31 23:55:00+07'::timestamptz, true, 1, 0, '{}'::jsonb);
 
     -- Anggota #3: mergedMemberOnce (pembelian Day 0 di kartu sumber merged, Day 5 di target) -> dihitung sekali dan returned = true
