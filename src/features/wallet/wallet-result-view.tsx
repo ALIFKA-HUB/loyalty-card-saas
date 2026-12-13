@@ -2,7 +2,6 @@
 
 import {
   ArrowClockwiseIcon,
-  CheckCircleIcon,
   ClockCounterClockwiseIcon,
   GiftIcon,
   ShieldCheckIcon,
@@ -10,7 +9,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { CardPreview } from "@/features/merchants/card-preview";
+import { ResultCard } from "@/features/card3d/result-card";
 import { requestJson } from "@/shared/client/api";
 import type { ScanStatus } from "@/shared/client/checkout-types";
 import { formatDateTimeId } from "@/shared/client/format";
@@ -70,7 +69,7 @@ export function WalletResultView({
     }
   }
 
-  const { card, rewards } = detail;
+  const { card } = detail;
   const unitLabel = unitLabelForMode(card.mode);
   const result = scanStatus.result;
 
@@ -213,85 +212,80 @@ export function WalletResultView({
           )}
         </div>
 
-        <CardPreview
+        <ResultCard
           merchantName={card.merchant_name}
           mode={card.mode}
           brand={card.brand}
-          rewards={rewards.map((r) => ({ ...r, program_id: card.merchant_id }))}
-          sampleBalance={result.balance_after}
+          result={result}
+          announcement={
+            rewardReady && nextReward
+              ? `${nextReward.name} bisa ditukar`
+              : "Saldo akhir"
+          }
+          actions={
+            <>
+              <p className="type-caption text-center text-[var(--secondary)]">
+                {result.outlet_name}, {formatDateTimeId(result.occurred_at)}
+              </p>
+
+              {rewardReady ? (
+                <>
+                  <Action asChild variant="primary" fullWidth>
+                    <Link href={`/wallet/${card.id}/rewards`} prefetch={false}>
+                      <GiftIcon size={20} weight="regular" aria-hidden="true" />
+                      <span>Lihat hadiah</span>
+                    </Link>
+                  </Action>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <Action asChild variant="secondary" fullWidth>
+                      <Link href="/wallet" prefetch={false}>
+                        <span>Selesai</span>
+                      </Link>
+                    </Action>
+                    <Action asChild variant="secondary" fullWidth>
+                      <Link href={`/wallet/${card.id}/history`} prefetch={false}>
+                        <ClockCounterClockwiseIcon
+                          size={18}
+                          weight="regular"
+                          aria-hidden="true"
+                        />
+                        <span>Riwayat</span>
+                      </Link>
+                    </Action>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Action asChild variant="primary" fullWidth>
+                    <Link href="/wallet" prefetch={false}>
+                      <span>Selesai</span>
+                    </Link>
+                  </Action>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <Action asChild variant="secondary" fullWidth>
+                      <Link href={`/wallet/${card.id}/rewards`} prefetch={false}>
+                        <GiftIcon size={18} weight="regular" aria-hidden="true" />
+                        <span>Lihat hadiah</span>
+                      </Link>
+                    </Action>
+                    <Action asChild variant="secondary" fullWidth>
+                      <Link href={`/wallet/${card.id}/history`} prefetch={false}>
+                        <ClockCounterClockwiseIcon
+                          size={18}
+                          weight="regular"
+                          aria-hidden="true"
+                        />
+                        <span>Riwayat</span>
+                      </Link>
+                    </Action>
+                  </div>
+                </>
+              )}
+            </>
+          }
         />
-
-        <section className="flex flex-col gap-2 rounded-[20px] border border-[var(--divider)] bg-[var(--surface)] p-5 text-center">
-          <div className="flex items-center justify-center gap-2 text-[var(--success)]">
-            <CheckCircleIcon size={20} weight="regular" aria-hidden="true" />
-            <span className="text-[16px] leading-[24px] font-bold text-[var(--text)]">
-              {rewardReady && nextReward
-                ? `${nextReward.name} bisa ditukar`
-                : `Saldo akhir ${result.balance_after} ${unitLabel}`}
-            </span>
-          </div>
-          <p className="type-caption text-[var(--secondary)]">
-            {result.outlet_name}, {formatDateTimeId(result.occurred_at)}
-          </p>
-        </section>
-
-        <div className="flex flex-col gap-3">
-          {rewardReady ? (
-            <>
-              <Action asChild variant="primary" fullWidth>
-                <Link href={`/wallet/${card.id}/rewards`} prefetch={false}>
-                  <GiftIcon size={20} weight="regular" aria-hidden="true" />
-                  <span>Lihat hadiah</span>
-                </Link>
-              </Action>
-
-              <div className="grid grid-cols-2 gap-3">
-                <Action asChild variant="secondary" fullWidth>
-                  <Link href="/wallet" prefetch={false}>
-                    <span>Selesai</span>
-                  </Link>
-                </Action>
-                <Action asChild variant="secondary" fullWidth>
-                  <Link href={`/wallet/${card.id}/history`} prefetch={false}>
-                    <ClockCounterClockwiseIcon
-                      size={18}
-                      weight="regular"
-                      aria-hidden="true"
-                    />
-                    <span>Riwayat</span>
-                  </Link>
-                </Action>
-              </div>
-            </>
-          ) : (
-            <>
-              <Action asChild variant="primary" fullWidth>
-                <Link href="/wallet" prefetch={false}>
-                  <span>Selesai</span>
-                </Link>
-              </Action>
-
-              <div className="grid grid-cols-2 gap-3">
-                <Action asChild variant="secondary" fullWidth>
-                  <Link href={`/wallet/${card.id}/rewards`} prefetch={false}>
-                    <GiftIcon size={18} weight="regular" aria-hidden="true" />
-                    <span>Lihat hadiah</span>
-                  </Link>
-                </Action>
-                <Action asChild variant="secondary" fullWidth>
-                  <Link href={`/wallet/${card.id}/history`} prefetch={false}>
-                    <ClockCounterClockwiseIcon
-                      size={18}
-                      weight="regular"
-                      aria-hidden="true"
-                    />
-                    <span>Riwayat</span>
-                  </Link>
-                </Action>
-              </div>
-            </>
-          )}
-        </div>
 
         {isGuest ? (
           <div className="flex items-center justify-between gap-3 rounded-[16px] border border-[var(--divider)] bg-[var(--surface)] px-4 py-3">
