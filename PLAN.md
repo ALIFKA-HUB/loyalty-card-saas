@@ -122,11 +122,11 @@ Mulai dari repo kosong dengan enam dokumen ini. Struktur lengkap ada di [AGENTS]
 - **Masukan** dari Actor dan kebijakan T2, endpoint admin/merchants, invitations, staff, outlets, subscription dan payments.
 - **Keluaran** berupa `acceptInvite(actor: Actor, token: string): Promise<Staff>, recordPayment(actor: Actor, input: PaymentInput): Promise<Payment>`.
 
-- [ ] Tulis tes inviteOnce, wrongEmailDenied, expiredInvitation, paymentReferenceUnique, ownerCannotBill, cashierRevoked. Tautan baru menonaktifkan tautan lama.
-- [ ] Jalankan `pnpm test:integration tests/integration/onboarding.test.ts` untuk membuktikan kegagalan awal. Token belum terikat email atau bisa dipakai dua kali.
-- [ ] Buat halaman `src/app/(staff)/invite/page.tsx`, endpoint administrasi awal dan M1/M9. Gunakan hash undangan, catatan pembayaran manual dan pemeriksaan staf aktif di setiap operasi. Buat tabel idempotency_keys dan helper pemakaian ulang.
-- [ ] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan dua permintaan pembayaran dengan referensi sama hanya menghasilkan satu pembayaran.
-- [ ] Periksa diff dan simpan commit `feat: onboard merchants and record outlet subscriptions`.
+- [x] Tulis tes inviteOnce, wrongEmailDenied, expiredInvitation, paymentReferenceUnique, ownerCannotBill, cashierRevoked. Tautan baru menonaktifkan tautan lama.
+- [x] Jalankan `pnpm test:integration tests/integration/onboarding.test.ts` untuk membuktikan kegagalan awal. Token belum terikat email atau bisa dipakai dua kali.
+- [x] Buat halaman `src/app/(staff)/invite/page.tsx`, endpoint administrasi awal dan M1/M9. Gunakan hash undangan, catatan pembayaran manual dan pemeriksaan staf aktif di setiap operasi. Buat tabel idempotency_keys dan helper pemakaian ulang.
+- [x] Ulangi tes sasaran bersama `pnpm test:db`. Pastikan dua permintaan pembayaran dengan referensi sama hanya menghasilkan satu pembayaran.
+- [x] Periksa diff dan simpan commit `feat: onboard merchants and record outlet subscriptions`.
 
 
 ### T3.2. Draf, katalog dan publikasi
