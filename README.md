@@ -115,25 +115,25 @@ pnpm build
 
 Jalankan `pnpm start` untuk memeriksa build produksi lokal setelah menghentikan dev server di port yang sama. Untuk selesai di lingkungan Docker lokal, jalankan `pnpm exec supabase stop`.
 
-### Catatan Verifikasi Otomatis Pra-Pilot (Fase 9, 2026-12-13)
+### Catatan Verifikasi Otomatis Pra-Pilot (Fase 9, 2026-12-14)
 
 Lingkungan uji: Windows (PowerShell), Node.js 24 LTS, pnpm 11.29.1, Supabase Staging Cloud (`loyalty-card-saas-staging`), tanpa PII pelanggan nyata.
 
 | Gerbang | Perintah | Hasil Aktual |
 |---|---|---|
-| Lockfile | `pnpm install --frozen-lockfile` | Lulus (exit 0) |
+| Checkout bersih | `git clone` -> `pnpm install --frozen-lockfile`, `supabase migration list --remote` | Lulus (exit 0; 17 migrasi `20261213000100`–`20261213001410` sinkron) |
 | Lint | `pnpm lint` (`eslint . --max-warnings=0`) | Lulus (0 error, 0 warning) |
 | Typecheck | `pnpm typecheck` (`tsc --noEmit`) | Lulus (0 error) |
 | Unit | `pnpm test` (`vitest run --project unit`) | Lulus (18 file, 62 tes) |
 | Database | `pnpm test:db` (`node scripts/db-test.mjs` -> staging) | Lulus (11 berkas pgTAP, 160 asersi) |
-| Integrasi T8.3 | `pnpm test:integration tests/integration/closure.test.ts` | Lulus (6/6 tes) |
-| E2E Regresi & A11y | `pnpm test:e2e tests/e2e/two-screen.spec.ts tests/e2e/accessibility.spec.ts` | Lulus (16/16 pada Chromium & WebKit; 0 `critical`/`serious` axe-core pada 320x640) |
+| Regresi Integrasi Penuh | `tests/integration/*.test.ts` berurutan (dari checkout bersih) | Lulus (**10/10 file, 45/45 tes**: `closure`, `corrections`, `merge`, `onboarding`, `program`, `redemption`, `reports`, `sales`, `scan`, `session`) |
+| E2E Regresi & Aksesibilitas | `pnpm test:e2e tests/e2e/two-screen.spec.ts` (12/12) & `tests/e2e/accessibility.spec.ts` (6/6) | Lulus di Chromium & WebKit; mencakup 4 lebar `DESIGN.md` (`320`, `390`, `768`, `1280` px), zoom teks `200%`, keyboard-only, dan 0 pelanggaran `critical`/`serious` axe-core |
+| Rekonsiliasi Saldo Staging | `public.rpc_reconcile_balances()` (read-only) | **0** `duplicate_scan_transaction`, **0** `unbalanced_merge`, **0** selisih pada data seed & Fase 7–9 (6 baris `balance_mismatch` tercatat berasal dari 3 fixture uji lama `Kopi T62` tertinggal `2026-12-13T09:30–09:32Z`) |
 | Build | `pnpm build` (`next build`) | Lulus (exit 0) |
 
 **Item manual pra-pilot yang masih terbuka (belum dijalankan secara fisik):**
-- Checkout bersih pada Docker/Supabase lokal (pemetaan `verifyOtp` email lokal).
 - Uji perangkat fisik Android (Chrome) dan iPhone (Safari): scan kamera nyata, pantulan layar, izin ditolak, OTP/Google nyata, serta pembatalan QR berurutan.
-- Profil performa 3D/animasi (>= 30 fps) dan uji zoom 200% + screen reader pada perangkat fisik sasaran.
+- Profil performa 3D/animasi (>= 30 fps) dan uji screen reader pada perangkat fisik sasaran (pemeriksaan otomatis 4 viewport, zoom teks 200%, navigasi keyboard, dan axe-core sudah lulus).
 - Uji pemulihan cadangan data sintetis pada staging terpisah serta verifikasi kompatibilitas mundur skema.
 - Konfirmasi tarif outlet, masa uji, penanggung jawab penukaran akhir, pemberitahuan privasi, retensi, dan aktivasi outlet undangan pertama.
 
