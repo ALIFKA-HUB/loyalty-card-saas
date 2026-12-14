@@ -438,4 +438,218 @@ test.describe("T9.1 Aksesibilitas, keyboard-only & viewport 320px", () => {
       await fixture.cleanup();
     }
   });
+
+  test("allDesignViewportsAndZoom200: 4 lebar DESIGN (320/390/768/1280) & pembesaran teks 200% lolos tanpa overflow atau pelanggaran axe", async ({
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(150_000);
+    const resolvedBaseUrl = baseURL ?? "http://127.0.0.1:3100";
+    const fixture = await twoScreenFixture({
+      browser,
+      baseUrl: resolvedBaseUrl,
+      customerMode: "guest",
+    });
+
+    const config = readE2eSupabaseConfig();
+    const service = createClient<Database>(config.url, config.serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const ownerSession = await createVerifiedPasswordCookieSession("e2e-owner-vp");
+    const ownerContext = await browser.newContext({
+      viewport: { width: 320, height: 640 },
+    });
+
+    const designViewports = [
+      { width: 320, height: 640 },
+      { width: 390, height: 844 },
+      { width: 768, height: 1024 },
+      { width: 1280, height: 800 },
+    ] as const;
+
+    async function assertNoOverflowOrClippedControls(
+      page: Page,
+      label: string,
+    ): Promise<void> {
+      const metrics = await page.evaluate(() => {
+        const clientWidth = document.documentElement.clientWidth;
+        const docOverflow = document.documentElement.scrollWidth - clientWidth;
+        const clipped: Array<{ tag: string; text: string; right: number }> = [];
+
+        const nodes = Array.from(
+          document.querySelectorAll<HTMLElement>("h1, button, a[href]"),
+        );
+        for (const el of nodes) {
+          if (el.closest('[aria-hidden="true"]')) continue;
+          if (el.classList.contains("sr-only")) continue;
+          const style = window.getComputedStyle(el);
+          if (style.display === "none" || style.visibility === "hidden") continue;
+          const rect = el.getBoundingClientRect();
+          if (rect.width === 0 || rect.height === 0) continue;
+          if (rect.left < -2 || rect.right > clientWidth + 2) {
+            clipped.push({
+              tag: el.tagName.toLowerCase(),
+              text: (el.textContent ?? "").trim().slice(0, 40),
+              right: Math.round(rect.right),
+            });
+          }
+        }
+        return { docOverflow, clipped };
+      });
+
+      expect(
+        metrics.docOverflow,
+        `Horizontal overflow pada ${label}: ${metrics.docOverflow}px`,
+      ).toBeLessThanOrEqual(0);
+      expect(
+        metrics.clipped,
+        `Kontrol/judul terpotong pada ${label}: ${JSON.stringify(metrics.clipped)}`,
+      ).toEqual([]);
+    }
+
+    try {
+      await service.from("staff").insert({
+        user_id: ownerSession.userId,
+        merchant_id: fixture.merchantId,
+        outlet_id: null,
+        role: "owner",
+        active: true,
+      });
+      await ownerContext.addCookies(
+        parseCookieHeaderForPlaywright(ownerSession.cookieHeader, resolvedBaseUrl),
+      );
+      const ownerPage = await ownerContext.newPage();
+
+      // 1. Uji 4 lebar DESIGN.md pada 6 rute kunci
+      const keyPages: Array<{
+        page: Page;
+        path: string;
+        ready: () => Locator;
+      }> = [
+        {
+          page: fixture.customerPage,
+          path: "/",
+          ready: () => fixture.customerPage.getByRole("heading", { level: 1 }),
+        },
+        {
+          page: fixture.customerPage,
+          path: `/join/${fixture.merchantSlug}`,
+          ready: () =>
+            fixture.customerPage.getByRole("button", { name: "Ambil kartu" }),
+        },
+        {
+          page: fixture.customerPage,
+          path: "/wallet",
+          ready: () =>
+            fixture.customerPage.getByRole("heading", { name: "Dompet saya" }),
+        },
+        {
+          page: fixture.customerPage,
+          path: "/account",
+          ready: () => fixture.customerPage.getByRole("heading", { level: 1 }),
+        },
+        {
+          page: fixture.cashierPage,
+          path: "/cashier",
+          ready: () =>
+            fixture.cashierPage.getByRole("button", { name: "Masukkan kode" }),
+        },
+        {
+          page: ownerPage,
+          path: "/owner",
+          ready: () =>
+            ownerPage.getByRole("heading", {
+              name: "Kunjungan ulang dalam 30 hari",
+            }),
+        },
+      ];
+
+      for (const entry of keyPages) {
+        await entry.page.goto(entry.path);
+        await expect(entry.ready()).toBeVisible({ timeout: 20_000 });
+        for (const vp of designViewports) {
+          await entry.page.setViewportSize(vp);
+          await assertNoOverflowOrClippedControls(
+            entry.page,
+            `${entry.path} @ ${vp.width}x${vp.height}`,
+          );
+        }
+      }
+
+      // 2. Uji pembesaran teks 200% pada 390×844 dan 1280×800 untuk pelanggan & kasir
+      const zoomViewports = [
+        { width: 390, height: 844 },
+        { width: 1280, height: 800 },
+      ] as const;
+
+      const zoomPages: Array<{
+        page: Page;
+        path: string;
+        ready: () => Locator;
+      }> = [
+        {
+          page: fixture.customerPage,
+          path: "/",
+          ready: () => fixture.customerPage.getByRole("heading", { level: 1 }),
+        },
+        {
+          page: fixture.customerPage,
+          path: `/join/${fixture.merchantSlug}`,
+          ready: () =>
+            fixture.customerPage.getByRole("button", { name: "Ambil kartu" }),
+        },
+        {
+          page: fixture.customerPage,
+          path: "/wallet",
+          ready: () =>
+            fixture.customerPage.getByRole("heading", { name: "Dompet saya" }),
+        },
+        {
+          page: fixture.customerPage,
+          path: "/account",
+          ready: () => fixture.customerPage.getByRole("heading", { level: 1 }),
+        },
+        {
+          page: fixture.cashierPage,
+          path: "/cashier",
+          ready: () =>
+            fixture.cashierPage.getByRole("button", { name: "Masukkan kode" }),
+        },
+      ];
+
+      for (const vp of zoomViewports) {
+        for (const entry of zoomPages) {
+          await entry.page.setViewportSize(vp);
+          await entry.page.goto(entry.path);
+          await expect(entry.ready()).toBeVisible({ timeout: 20_000 });
+          await entry.page.evaluate(() => {
+            document.documentElement.style.fontSize = "200%";
+          });
+
+          await assertNoOverflowOrClippedControls(
+            entry.page,
+            `${entry.path} @ ${vp.width}x${vp.height} (zoom 200%)`,
+          );
+
+          const axeResults = await new AxeBuilder({ page: entry.page }).analyze();
+          await entry.page.evaluate(() => {
+            document.documentElement.style.fontSize = "";
+          });
+          const severe = axeResults.violations.filter(
+            (v) => v.impact === "critical" || v.impact === "serious",
+          );
+          expect(
+            severe,
+            `Pelanggaran axe zoom 200% di ${entry.path} @ ${vp.width}x${vp.height}: ${JSON.stringify(
+              severe.map((v) => ({ id: v.id, impact: v.impact })),
+            )}`,
+          ).toEqual([]);
+        }
+      }
+    } finally {
+      await ownerContext.close();
+      await ownerSession.cleanup();
+      await fixture.cleanup();
+    }
+  });
 });
