@@ -1,0 +1,16 @@
+name: lockdiff-guard
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lockdiff-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - uses: ALIFKA-HUB/lockdiff-guard@05795ac55e797b64b2bddf86f4508c48cd9c1c01 # v0.1.1
